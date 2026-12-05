@@ -147,6 +147,10 @@
                 <span class="hud-label">Horizon Radius</span>
                 <span id="hud-footprint" class="hud-val">--</span>
               </div>
+              <div class="hud-cell">
+                <span class="hud-label">Est. Brightness</span>
+                <span id="hud-mag" class="hud-val">--</span>
+              </div>
             </div>
 
             <div id="info-actions" class="info-actions">
@@ -241,10 +245,12 @@
           <div class="section-header">
             <h2 class="section-title">Upcoming Passes (72h)</h2>
             <div class="pass-filters">
-              <label class="check-label">
-                <input type="checkbox" id="filter-visible" />
-                Visible only
-              </label>
+              <label for="filter-visibility" class="sr-only">Pass visibility filter</label>
+              <select id="filter-visibility" class="select-mini">
+                <option value="all">All Passes</option>
+                <option value="visible">Visible Only</option>
+                <option value="naked-eye">Naked Eye (Mag ≤ 4)</option>
+              </select>
               <label for="filter-min-el" class="sr-only">Minimum peak elevation</label>
               <select id="filter-min-el" class="select-mini mono">
                 <option value="0">≥ 0°</option>
@@ -270,8 +276,18 @@
       </div>
       <div class="modal-body">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-          <span style="font-size: 12px; color: var(--text-muted);">Use browser GPS or enter coordinates manually.</span>
+          <span style="font-size: 12px; color: var(--text-muted);">Search by city, use browser GPS, or enter coordinates.</span>
           <button type="button" id="gps-btn" class="pill-btn">Use Browser GPS</button>
+        </div>
+
+        <div class="field-group">
+          <label for="loc-search-input" class="field-label">Search City / Place Name</label>
+          <div class="loc-search-row">
+            <input id="loc-search-input" class="text-input" type="search" placeholder="e.g., Austin, Tokyo, Paris, Denver..." autocomplete="off" />
+            <button type="button" id="loc-search-btn" class="pill-btn">Search</button>
+          </div>
+          <div id="loc-search-status" class="loc-search-status" aria-live="polite" hidden></div>
+          <div id="loc-search-results" class="loc-search-results" hidden></div>
         </div>
 
         <div class="field-grid">
@@ -316,7 +332,13 @@
         <button type="button" class="mini-btn" data-close-modal="tonight-modal">Close</button>
       </div>
       <div class="modal-body">
-        <div id="tonight-window-info" class="mono" style="font-size: 11px; color: var(--text-muted);"></div>
+        <div id="tonight-controls" class="tonight-controls">
+          <div id="tonight-window-info" class="mono" style="font-size: 11px; color: var(--text-muted);"></div>
+          <label class="check-label">
+            <input type="checkbox" id="tonight-naked-eye" checked />
+            Naked eye only (Mag ≤ 4)
+          </label>
+        </div>
         <div id="tonight-list" class="tonight-list"></div>
       </div>
     </div>

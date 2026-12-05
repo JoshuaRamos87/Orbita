@@ -28,6 +28,139 @@ export const PRESET_CITIES = [
   { name: 'São Paulo, BR', lat: -23.5505, lon: -46.6333, alt: 760 },
 ];
 
+export const OFFLINE_CITIES = [
+  { name: 'San Francisco', admin1: 'California', country: 'United States', countryCode: 'US', lat: 37.7749, lon: -122.4194, alt: 16 },
+  { name: 'New York', admin1: 'New York', country: 'United States', countryCode: 'US', lat: 40.7128, lon: -74.006, alt: 10 },
+  { name: 'Los Angeles', admin1: 'California', country: 'United States', countryCode: 'US', lat: 34.0522, lon: -118.2437, alt: 89 },
+  { name: 'Chicago', admin1: 'Illinois', country: 'United States', countryCode: 'US', lat: 41.8781, lon: -87.6298, alt: 181 },
+  { name: 'Houston', admin1: 'Texas', country: 'United States', countryCode: 'US', lat: 29.7604, lon: -95.3698, alt: 15 },
+  { name: 'Austin', admin1: 'Texas', country: 'United States', countryCode: 'US', lat: 30.2672, lon: -97.7431, alt: 149 },
+  { name: 'Seattle', admin1: 'Washington', country: 'United States', countryCode: 'US', lat: 47.6062, lon: -122.3321, alt: 56 },
+  { name: 'Denver', admin1: 'Colorado', country: 'United States', countryCode: 'US', lat: 39.7392, lon: -104.9903, alt: 1609 },
+  { name: 'Miami', admin1: 'Florida', country: 'United States', countryCode: 'US', lat: 25.7617, lon: -80.1918, alt: 2 },
+  { name: 'Honolulu', admin1: 'Hawaii', country: 'United States', countryCode: 'US', lat: 21.3069, lon: -157.8583, alt: 6 },
+  { name: 'Anchorage', admin1: 'Alaska', country: 'United States', countryCode: 'US', lat: 61.2181, lon: -149.9003, alt: 31 },
+  { name: 'Toronto', admin1: 'Ontario', country: 'Canada', countryCode: 'CA', lat: 43.6532, lon: -79.3832, alt: 76 },
+  { name: 'Vancouver', admin1: 'British Columbia', country: 'Canada', countryCode: 'CA', lat: 49.2827, lon: -123.1207, alt: 70 },
+  { name: 'Mexico City', admin1: 'CDMX', country: 'Mexico', countryCode: 'MX', lat: 19.4326, lon: -99.1332, alt: 2240 },
+  { name: 'Bogotá', admin1: 'Bogotá', country: 'Colombia', countryCode: 'CO', lat: 4.711, lon: -74.0721, alt: 2640 },
+  { name: 'Lima', admin1: 'Lima', country: 'Peru', countryCode: 'PE', lat: -12.0464, lon: -77.0428, alt: 154 },
+  { name: 'Santiago', admin1: 'Santiago', country: 'Chile', countryCode: 'CL', lat: -33.4489, lon: -70.6693, alt: 570 },
+  { name: 'São Paulo', admin1: 'São Paulo', country: 'Brazil', countryCode: 'BR', lat: -23.5505, lon: -46.6333, alt: 760 },
+  { name: 'Buenos Aires', admin1: 'Buenos Aires', country: 'Argentina', countryCode: 'AR', lat: -34.6037, lon: -58.3816, alt: 25 },
+  { name: 'London', admin1: 'England', country: 'United Kingdom', countryCode: 'UK', lat: 51.5074, lon: -0.1278, alt: 11 },
+  { name: 'Paris', admin1: 'Île-de-France', country: 'France', countryCode: 'FR', lat: 48.8566, lon: 2.3522, alt: 35 },
+  { name: 'Madrid', admin1: 'Madrid', country: 'Spain', countryCode: 'ES', lat: 40.4168, lon: -3.7038, alt: 650 },
+  { name: 'Berlin', admin1: 'Berlin', country: 'Germany', countryCode: 'DE', lat: 52.52, lon: 13.405, alt: 34 },
+  { name: 'Rome', admin1: 'Lazio', country: 'Italy', countryCode: 'IT', lat: 41.9028, lon: 12.4964, alt: 21 },
+  { name: 'Zurich', admin1: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lon: 8.5417, alt: 408 },
+  { name: 'Reykjavik', admin1: 'Capital Region', country: 'Iceland', countryCode: 'IS', lat: 64.1466, lon: -21.9426, alt: 14 },
+  { name: 'Oslo', admin1: 'Oslo', country: 'Norway', countryCode: 'NO', lat: 59.9139, lon: 10.7522, alt: 23 },
+  { name: 'Stockholm', admin1: 'Stockholm', country: 'Sweden', countryCode: 'SE', lat: 59.3293, lon: 18.0686, alt: 28 },
+  { name: 'Athens', admin1: 'Attica', country: 'Greece', countryCode: 'GR', lat: 37.9838, lon: 23.7275, alt: 70 },
+  { name: 'Istanbul', admin1: 'Istanbul', country: 'Türkiye', countryCode: 'TR', lat: 41.0082, lon: 28.9784, alt: 39 },
+  { name: 'Cairo', admin1: 'Cairo', country: 'Egypt', countryCode: 'EG', lat: 30.0444, lon: 31.2357, alt: 23 },
+  { name: 'Nairobi', admin1: 'Nairobi', country: 'Kenya', countryCode: 'KE', lat: -1.2921, lon: 36.8219, alt: 1795 },
+  { name: 'Cape Town', admin1: 'Western Cape', country: 'South Africa', countryCode: 'ZA', lat: -33.9249, lon: 18.4241, alt: 25 },
+  { name: 'Dubai', admin1: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', lat: 25.2048, lon: 55.2708, alt: 5 },
+  { name: 'Riyadh', admin1: 'Riyadh', country: 'Saudi Arabia', countryCode: 'SA', lat: 24.7136, lon: 46.6753, alt: 612 },
+  { name: 'Mumbai', admin1: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 19.076, lon: 72.8777, alt: 14 },
+  { name: 'New Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6139, lon: 77.209, alt: 216 },
+  { name: 'Bengaluru', admin1: 'Karnataka', country: 'India', countryCode: 'IN', lat: 12.9716, lon: 77.5946, alt: 920 },
+  { name: 'Bangkok', admin1: 'Bangkok', country: 'Thailand', countryCode: 'TH', lat: 13.7563, lon: 100.5018, alt: 2 },
+  { name: 'Singapore', admin1: 'Singapore', country: 'Singapore', countryCode: 'SG', lat: 1.3521, lon: 103.8198, alt: 15 },
+  { name: 'Jakarta', admin1: 'Jakarta', country: 'Indonesia', countryCode: 'ID', lat: -6.2088, lon: 106.8456, alt: 8 },
+  { name: 'Manila', admin1: 'Metro Manila', country: 'Philippines', countryCode: 'PH', lat: 14.5995, lon: 120.9842, alt: 16 },
+  { name: 'Beijing', admin1: 'Beijing', country: 'China', countryCode: 'CN', lat: 39.9042, lon: 116.4074, alt: 43 },
+  { name: 'Shanghai', admin1: 'Shanghai', country: 'China', countryCode: 'CN', lat: 31.2304, lon: 121.4737, alt: 4 },
+  { name: 'Hong Kong', admin1: 'Hong Kong', country: 'Hong Kong', countryCode: 'HK', lat: 22.3193, lon: 114.1694, alt: 32 },
+  { name: 'Taipei', admin1: 'Taipei', country: 'Taiwan', countryCode: 'TW', lat: 25.033, lon: 121.5654, alt: 10 },
+  { name: 'Seoul', admin1: 'Seoul', country: 'South Korea', countryCode: 'KR', lat: 37.5665, lon: 126.978, alt: 38 },
+  { name: 'Tokyo', admin1: 'Tokyo', country: 'Japan', countryCode: 'JP', lat: 35.6762, lon: 139.6503, alt: 40 },
+  { name: 'Osaka', admin1: 'Osaka', country: 'Japan', countryCode: 'JP', lat: 34.6937, lon: 135.5023, alt: 20 },
+  { name: 'Sydney', admin1: 'New South Wales', country: 'Australia', countryCode: 'AU', lat: -33.8688, lon: 151.2093, alt: 19 },
+  { name: 'Melbourne', admin1: 'Victoria', country: 'Australia', countryCode: 'AU', lat: -37.8136, lon: 144.9631, alt: 31 },
+  { name: 'Auckland', admin1: 'Auckland', country: 'New Zealand', countryCode: 'NZ', lat: -36.8485, lon: 174.7633, alt: 26 },
+];
+
+function normalizePlaceRecord(item) {
+  const name = String(item.name || '').trim();
+  const admin1 = String(item.admin1 || '').trim();
+  const country = String(item.country || '').trim();
+  const countryCode = String(item.country_code || item.countryCode || '').trim();
+  const shortParts = [name, countryCode || country].filter(Boolean);
+  const detailParts = [...new Set([admin1, country].filter((p) => p && p !== name))];
+  return {
+    name,
+    displayName: shortParts.join(', '),
+    detail: detailParts.join(', '),
+    admin1,
+    country,
+    countryCode,
+    lat: Number(item.latitude ?? item.lat),
+    lon: Number(item.longitude ?? item.lon),
+    alt: Number.isFinite(item.elevation ?? item.alt)
+      ? Math.round(Number(item.elevation ?? item.alt))
+      : 0,
+  };
+}
+
+function searchOfflineCities(query, limit = 6) {
+  const q = query.toLowerCase();
+  const scored = [];
+  for (const city of OFFLINE_CITIES) {
+    const nameL = city.name.toLowerCase();
+    const adminL = city.admin1.toLowerCase();
+    const countryL = city.country.toLowerCase();
+    const codeL = city.countryCode.toLowerCase();
+    let score = -1;
+    if (nameL === q) score = 100;
+    else if (nameL.startsWith(q)) score = 80;
+    else if (nameL.includes(q)) score = 60;
+    else if (adminL.startsWith(q) || countryL.startsWith(q)) score = 40;
+    else if (`${nameL} ${adminL} ${countryL} ${codeL}`.includes(q)) score = 20;
+    if (score >= 0) {
+      scored.push({ score, place: normalizePlaceRecord(city) });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.place);
+}
+
+export async function searchPlaces(query, options = {}) {
+  const q = String(query || '').trim();
+  const { timeoutMs = 6000, fetchImpl = typeof fetch === 'function' ? fetch : null } = options;
+  if (q.length < 2) {
+    return { results: [], source: 'empty' };
+  }
+
+  if (fetchImpl) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+        q
+      )}&count=6&language=en&format=json`;
+      const res = await fetchImpl(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const rawList = Array.isArray(json?.results) ? json.results : [];
+      const results = rawList
+        .filter((item) => Number.isFinite(item?.latitude) && Number.isFinite(item?.longitude))
+        .map(normalizePlaceRecord);
+      return { results, source: 'online' };
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    results: searchOfflineCities(q, 6),
+    source: 'offline',
+  };
+}
+
 export const DEFAULT_LOCATION = {
   name: 'San Francisco, US',
   lat: 37.7749,
@@ -103,18 +236,26 @@ export function loadPrefs() {
   const raw = safeGet(KEYS.prefs);
   const defaults = {
     projection: '2d',
-    visibleOnly: false,
+    visibilityFilter: 'all',
     minElevationDeg: 10,
     useUtc: false,
+    tonightNakedEyeOnly: true,
   };
   if (!raw) return defaults;
   try {
     const p = JSON.parse(raw);
+    let visibilityFilter = 'all';
+    if (p.visibilityFilter === 'visible' || p.visibilityFilter === 'naked-eye') {
+      visibilityFilter = p.visibilityFilter;
+    } else if (p.visibleOnly === true) {
+      visibilityFilter = 'visible';
+    }
     return {
       projection: p.projection === 'globe' ? 'globe' : '2d',
-      visibleOnly: Boolean(p.visibleOnly),
+      visibilityFilter,
       minElevationDeg: Number.isFinite(p.minElevationDeg) ? Number(p.minElevationDeg) : 10,
       useUtc: Boolean(p.useUtc),
+      tonightNakedEyeOnly: p.tonightNakedEyeOnly !== undefined ? Boolean(p.tonightNakedEyeOnly) : true,
     };
   } catch {
     return defaults;

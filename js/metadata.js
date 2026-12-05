@@ -39,132 +39,154 @@ export const CURATED_SATS = {
   25544: {
     role: 'Crewed Space Station',
     operator: 'NASA / Roscosmos / ESA / JAXA / CSA',
+    stdMag: -1.8,
     description:
       'The International Space Station—the largest human-made structure in low Earth orbit and usually the brightest artificial object in the twilight sky.',
   },
   48274: {
     role: 'Crewed Space Station',
     operator: 'CMSA (China)',
+    stdMag: 0.3,
     description:
       'Tiangong (Tianhe core module) modular Chinese space station in a 41.5° inclined low Earth orbit, easily visible with the naked eye.',
   },
   100421: {
     role: 'Commercial Space Station',
     operator: 'Commercial LEO',
+    stdMag: 0.8,
     description:
       'Next-generation commercial orbital station cataloged under 6-digit NORAD IDs (100000+) using CCSDS OMM orbital elements.',
   },
   20580: {
     role: 'Space Telescope',
     operator: 'NASA / ESA',
+    stdMag: 2.3,
     description:
       'The Hubble Space Telescope orbiting in a low-inclination (28.5°) orbit—visible from low and mid latitudes, never rising from high polar latitudes.',
   },
   100000: {
     role: 'Bright LEO Spacecraft',
     operator: 'Public Catalog (100000+)',
+    stdMag: 4.2,
     description:
       'First spacecraft assigned a 6-digit NORAD catalog number after the July 2026 5-digit catalog rollover.',
   },
   16908: {
     role: 'Geodetic Satellite',
     operator: 'JAXA (Japan)',
+    stdMag: 2.1,
     description:
       'Ajisai (Experimental Geodetic Satellite)—a 2.15 m mirror-covered sphere used for laser ranging that produces rhythmic optical flashes in twilight.',
   },
   27386: {
     role: 'Earth Observation (Inactive)',
     operator: 'ESA',
+    stdMag: 2.6,
     description:
       'Decommissioned European environmental satellite; its massive 10-meter bus and solar array make it a bright, steady twilight target.',
   },
   28646: {
     role: 'Radar Imaging Satellite',
     operator: 'NRO (USA)',
+    stdMag: 2.4,
     description:
       'Large synthetic-aperture radar reconnaissance spacecraft noted for bright naked-eye passes across mid-latitudes.',
   },
   28931: {
     role: 'Earth Observation (Inactive)',
     operator: 'JAXA (Japan)',
+    stdMag: 3.5,
     description:
       'Advanced Land Observing Satellite (Daichi), a large sun-synchronous Earth observation platform visible during dawn and dusk.',
   },
   36508: {
     role: 'Cryosphere Altimeter',
     operator: 'ESA',
+    stdMag: 4.4,
     description:
       'Polar-orbiting ESA mission measuring thickness changes across Earth’s sea ice sheets and glaciers.',
   },
   40697: {
     role: 'Multispectral Imaging',
     operator: 'ESA / Copernicus',
+    stdMag: 4.2,
     description:
       'Copernicus Sentinel-2A optical Earth-imaging satellite in a sun-synchronous polar orbit.',
   },
   41335: {
     role: 'Ocean & Land Monitor',
     operator: 'ESA / EUMETSAT',
+    stdMag: 4.3,
     description:
       'Copernicus Sentinel-3A spacecraft measuring sea-surface topography, ocean color, and land temperatures.',
   },
   25400: {
     role: 'Spent Rocket Body',
     operator: 'Zenit-2 Upper Stage',
+    stdMag: 2.8,
     description:
       'Large Zenit-2 second-stage rocket booster in high-inclination LEO; reflects sunlight prominently and often varies in brightness as it tumbles.',
   },
   43013: {
     role: 'Polar Weather Satellite',
     operator: 'NOAA / NASA',
+    stdMag: 4.5,
     description:
       'NOAA-20 (JPSS-1) polar-orbiting weather satellite delivering global atmospheric soundings and storm imagery twice daily.',
   },
   54234: {
     role: 'Polar Weather Satellite',
     operator: 'NOAA / NASA',
+    stdMag: 4.5,
     description:
       'NOAA-21 (JPSS-2) afternoon-orbit polar weather satellite monitoring severe storms, sea ice, and atmospheric profiles.',
   },
   38771: {
     role: 'Polar Weather Satellite',
     operator: 'EUMETSAT',
+    stdMag: 4.0,
     description:
       'MetOp-B sun-synchronous morning-orbit meteorological satellite providing high-resolution atmospheric data for global forecasts.',
   },
   43689: {
     role: 'Polar Weather Satellite',
     operator: 'EUMETSAT',
+    stdMag: 4.0,
     description:
       'MetOp-C European polar-orbiting weather satellite flying in tandem with MetOp-B.',
   },
   51850: {
     role: 'Geostationary Weather (GOES-West)',
     operator: 'NOAA',
+    stdMag: 4.5,
     description:
       'GOES-18 geostationary weather satellite parked over ~137°W, continuously imaging the Pacific Ocean and western Americas.',
   },
   60133: {
     role: 'Geostationary Weather (GOES-East)',
     operator: 'NOAA',
+    stdMag: 4.5,
     description:
       'GOES-19 geostationary weather satellite stationed near ~75°W, watching the Atlantic basin and eastern Americas.',
   },
   41836: {
     role: 'Geostationary Weather',
     operator: 'JMA (Japan)',
+    stdMag: 4.5,
     description:
       'Himawari-9 geostationary meteorological satellite hovering over ~140.7°E for continuous East Asia & Western Pacific monitoring.',
   },
   49336: {
     role: 'Inclined Geosynchronous Navigation',
     operator: 'Cabinet Office / JAXA',
+    stdMag: 4.8,
     description:
       'Michibiki-1R (QZS-1R) in an asymmetric figure-8 tundra-style geosynchronous orbit providing high-elevation coverage over Japan.',
   },
   25485: {
     role: 'Highly Elliptical Communications',
     operator: 'Russian Space Forces',
+    stdMag: 4.5,
     description:
       'Molniya 3-50 in a 12-hour highly elliptical orbit (63.4° incl.) that lingers high over northern latitudes near apogee.',
   },
@@ -185,6 +207,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Spent Rocket Body',
       operator: 'Launch Upper Stage',
+      stdMag: 3.2,
       description:
         'Discarded upper-stage launch vehicle still in orbit; large cylindrical boosters often shine brightly and tumble slowly.',
     };
@@ -193,6 +216,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Tracked Space Debris',
       operator: 'Cataloged Fragment',
+      stdMag: 6.5,
       description:
         'Cataloged non-functional object or mission fragment tracked by space surveillance radars.',
     };
@@ -201,6 +225,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Visiting Spacecraft',
       operator: 'Crewed / Cargo Vehicle',
+      stdMag: 2.0,
       description:
         'Orbital crew or cargo resupply spacecraft supporting space station operations.',
     };
@@ -209,6 +234,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Weather Satellite',
       operator: 'Meteorological Agency',
+      stdMag: 4.5,
       description:
         'Operational weather spacecraft monitoring cloud cover, atmospheric profiles, and storms.',
     };
@@ -217,6 +243,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Earth Observation',
       operator: 'Remote Sensing Mission',
+      stdMag: 4.5,
       description:
         'Scientific Earth-observing spacecraft mapping oceans, land cover, ice, or atmospheric chemistry.',
     };
@@ -225,6 +252,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Communications Satellite',
       operator: 'Telecom Constellation',
+      stdMag: 5.8,
       description:
         'Spacecraft relaying broadband, voice, or telemetry traffic across global ground networks.',
     };
@@ -233,6 +261,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Navigation Satellite',
       operator: 'GNSS Constellation',
+      stdMag: 4.5,
       description:
         'Global navigation spacecraft broadcasting precision timing and positioning signals.',
     };
@@ -242,6 +271,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Station / Docked Module',
       operator: 'Orbital Human Spaceflight',
+      stdMag: 1.5,
       description:
         'Space station module or visiting spacecraft tracked in the CelesTrak Stations catalog.',
     };
@@ -250,6 +280,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Weather Satellite',
       operator: 'Meteorological Mission',
+      stdMag: 4.5,
       description:
         'Meteorological spacecraft tracked in the CelesTrak Weather catalog.',
     };
@@ -258,6 +289,7 @@ function inferRoleFromNameAndGroup(name, group) {
     return {
       role: 'Bright Visual Target',
       operator: 'Brightest Sky Catalog',
+      stdMag: 3.8,
       description:
         'Large, reflective spacecraft or upper stage selected for naked-eye visibility during twilight passes.',
     };
@@ -265,8 +297,18 @@ function inferRoleFromNameAndGroup(name, group) {
   return {
     role: 'Custom Orbital Target',
     operator: 'User Imported Elements',
+    stdMag: 5.0,
     description: 'User-imported spacecraft propagated locally via client-side SGP4/SDP4.',
   };
+}
+
+export function getStandardMagnitude(sat) {
+  const curated = sat ? CURATED_SATS[sat.noradId] : null;
+  if (curated && Number.isFinite(curated.stdMag)) {
+    return { stdMag: curated.stdMag, isEstimated: false };
+  }
+  const inferred = inferRoleFromNameAndGroup(sat?.name, sat?.group);
+  return { stdMag: inferred.stdMag ?? 5.0, isEstimated: true };
 }
 
 function formatLonShort(lonDeg) {

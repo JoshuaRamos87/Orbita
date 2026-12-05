@@ -4,9 +4,11 @@
  */
 import {
   alpha5ToNumber,
+  ecfToEci,
   ecfToLookAngles,
   eciToEcf,
   eciToGeodetic,
+  geodeticToEcf,
   gstime,
   invjday,
   jday,
@@ -567,3 +569,118 @@ export function computeTerminatorPolygon(date, stepDeg = 2) {
     points,
   };
 }
+
+export function computeApparentMagnitude(propagated, observerGd, stdMag, solar = null) {
+  if (
+    !propagated ||
+    !propagated.sunlit ||
+    !propagated.positionEci ||
+    !observerGd ||
+    !Number.isFinite(stdMag) ||
+    !Number.isFinite(propagated.elevationDeg) ||
+    propagated.elevationDeg <= 0 ||
+    !Number.isFinite(propagated.rangeKm)
+  ) {
+    return null;
+  }
+
+  const sunInfo = solar || getSolarPosition(new Date(propagated.timeMs));
+  const sunEciKm = {
+    x: sunInfo.rsun.x * AU_KM,
+    y: sunInfo.rsun.y * AU_KM,
+    z: sunInfo.rsun.z * AU_KM,
+  };
+  const obsEcf = geodeticToEcf(observerGd);
+  const obsEci = ecfToEci(obsEcf, propagated.gmst);
+  const satPos = propagated.positionEci;
+
+  const sx = sunEciKm.x - satPos.x;
+  const sy = sunEciKm.y - satPos.y;
+  const sz = sunEciKm.z - satPos.z;
+  const ox = obsEci.x - satPos.x;
+  const oy = obsEci.y - satPos.y;
+  const oz = obsEci.z - satPos.z;
+
+  const sLen = Math.hypot(sx, sy, sz) || 1;
+  const oLen = Math.hypot(ox, oy, oz) || 1;
+  const cosPhi = Math.max(-1, Math.min(1, (sx * ox + sy * oy + sz * oz) / (sLen * oLen)));
+  const phi = Math.acos(cosPhi);
+
+  // Normalized Lambertian diffuse sphere phase law (0 mag offset at 90 deg phase)
+  const phaseTerm = Math.max(0.015, Math.sin(phi) + (Math.PI - phi) * Math.cos(phi));
+  const phaseMag = -2.5 * Math.log10(phaseTerm);
+
+  const rangeMag = 5 * Math.log10(Math.max(100, propagated.rangeKm) / 1000);
+  const penumbraMag =
+    propagated.shadowFraction > 0.001
+      ? -2.5 * Math.log10(Math.max(0.01, 1 - propagated.shadowFraction))
+      : 0;
+
+  // Rozenberg atmospheric extinction (kv = 0.20)
+  const sinEl = Math.sin(Math.max(0.5, propagated.elevationDeg) * DEG2RAD);
+  const airmass = Math.min(15, 1 / (sinEl + 0.025 * Math.exp(-11 * sinEl)));
+  const extMag = 0.2 * (airmass - 1);
+
+  return {
+    magnitude: stdMag + rangeMag + phaseMag + penumbraMag + extMag,
+    phaseDeg: phi * RAD2DEG,
+    extMag,
+  };
+}
+
+export function classifyViewingQuality(magnitude, observerSolarElDeg = -18) {
+  if (!Number.isFinite(magnitude)) return null;
+
+  const twilightPenalty =
+    observerSolarElDeg >= -6
+      ? Infinity
+      : observerSolarElDeg > -9
+      ? 2.0
+      : observerSolarElDeg > -12
+      ? 1.0
+      : 0;
+  const effectiveMag = magnitude + twilightPenalty;
+
+  if (magnitude <= 1.0 && effectiveMag <= 2.5) {
+    return {
+      tier: 'bright',
+      label: 'Naked Eye · Bright',
+      shortLabel: 'Bright',
+      gear: 'Naked Eye',
+      nakedEye: true,
+    };
+  }
+  if (magnitude <= 4.0 && effectiveMag <= 4.2) {
+    return {
+      tier: 'naked-eye',
+      label: 'Naked Eye',
+      shortLabel: 'Naked Eye',
+      gear: 'Naked Eye',
+      nakedEye: true,
+    };
+  }
+  if (magnitude <= 7.5) {
+    return {
+      tier: 'binoculars',
+      label: 'Binoculars',
+      shortLabel: 'Binoculars',
+      gear: 'Binoculars',
+      nakedEye: false,
+    };
+  }
+  return {
+    tier: 'telescope',
+    label: 'Telescope Only',
+    shortLabel: 'Telescope',
+    gear: 'Telescope',
+    nakedEye: false,
+  };
+}
+
+export function formatMagnitude(mag, isEstimated = false) {
+  if (!Number.isFinite(mag)) return '--';
+  const rounded = Math.abs(mag) < 0.05 ? 0 : mag;
+  const sign = rounded > 0 ? '+' : '';
+  return `${isEstimated ? '~' : ''}${sign}${rounded.toFixed(1)}`;
+}
+

@@ -5,12 +5,15 @@
 import {
   azimuthToCompass8,
   classifyOrbit,
+  classifyViewingQuality,
+  computeApparentMagnitude,
   getObserverSolarElevationDeg,
   getSolarPosition,
   isNeverVisibleFromLatitude,
   makeObserverGd,
   propagateSatellite,
 } from './orbit.js';
+import { getStandardMagnitude } from './metadata.js';
 
 const PHI = (Math.sqrt(5) - 1) / 2;
 
@@ -109,6 +112,7 @@ function buildPassDetails(sat, observerGd, aosMs, tcaMs, losMs, inProgress, arcS
   }
   const sortedTimes = [...sampleTimes].sort((a, b) => a - b);
 
+  const { stdMag, isEstimated } = getStandardMagnitude(sat);
   const arc = [];
   let maxElDeg = -90;
   let maxSunlitTwilightElDeg = -90;
@@ -129,6 +133,9 @@ function buildPassDetails(sat, observerGd, aosMs, tcaMs, losMs, inProgress, arcS
     const observerSolarElDeg = getObserverSolarElevationDeg(date, observerGd, solar);
     const sunlit = state.shadowFraction < 1;
     const visibleAtPoint = sunlit && observerSolarElDeg < -6;
+    const magInfo = state.elevationDeg > 0
+      ? computeApparentMagnitude(state, observerGd, stdMag, solar)
+      : null;
 
     const pt = {
       timeMs: tMs,
@@ -139,6 +146,8 @@ function buildPassDetails(sat, observerGd, aosMs, tcaMs, losMs, inProgress, arcS
       sunlit,
       observerSolarElDeg,
       visibleAtPoint,
+      apparentMag: magInfo ? magInfo.magnitude : null,
+      viewing: magInfo ? classifyViewingQuality(magInfo.magnitude, observerSolarElDeg) : null,
     };
     arc.push(pt);
 
@@ -184,6 +193,19 @@ function buildPassDetails(sat, observerGd, aosMs, tcaMs, losMs, inProgress, arcS
   const losPt = arc[arc.length - 1];
   const tcaPt = arc.reduce((best, p) => (p.elDeg > best.elDeg ? p : best), arc[0]);
 
+  const visibleMagPts = arc.filter((p) => p.visibleAtPoint && Number.isFinite(p.apparentMag));
+  const sunlitMagPts = arc.filter((p) => p.sunlit && Number.isFinite(p.apparentMag));
+  let bestMag = null;
+  let viewing = null;
+  if (visibleMagPts.length > 0) {
+    const bestPt = visibleMagPts.reduce((best, p) => (p.apparentMag < best.apparentMag ? p : best), visibleMagPts[0]);
+    bestMag = bestPt.apparentMag;
+    viewing = classifyViewingQuality(bestMag, bestPt.observerSolarElDeg);
+  } else if (visibility === 'daylight' && sunlitMagPts.length > 0) {
+    const bestPt = sunlitMagPts.reduce((best, p) => (p.apparentMag < best.apparentMag ? p : best), sunlitMagPts[0]);
+    bestMag = bestPt.apparentMag;
+  }
+
   return {
     id: `${sat.id}-${aosMs}`,
     satId: sat.id,
@@ -201,6 +223,10 @@ function buildPassDetails(sat, observerGd, aosMs, tcaMs, losMs, inProgress, arcS
     losAzDeg: losPt.azDeg,
     compassSummary: `${azimuthToCompass8(aosPt.azDeg)} → ${azimuthToCompass8(losPt.azDeg)}`,
     visibility,
+    bestMag,
+    isEstimatedMag: isEstimated,
+    viewing,
+    nakedEyeVisible: Boolean(viewing?.nakedEye),
     partialEclipse: hasSunlit && hasEclipsed,
     inProgress,
     eclipseEvents,
@@ -219,13 +245,22 @@ export function predictPasses(sat, observer, options = {}) {
   const orbitInfo = classifyOrbit(sat);
 
   if (orbitInfo.isGeostationary) {
+    const { stdMag, isEstimated } = getStandardMagnitude(sat);
     const fixedLook = propagateSatellite(sat, startDate, observerGd, {
       includeRangeRate: false,
     });
+    const magInfo = fixedLook?.sunlit
+      ? computeApparentMagnitude(fixedLook, observerGd, stdMag)
+      : null;
+    const fixedMag = magInfo ? magInfo.magnitude : null;
+    const fixedViewing = fixedMag !== null ? classifyViewingQuality(fixedMag, -18) : null;
     return {
       status: 'geostationary',
       orbitInfo,
       fixedLook,
+      fixedMag,
+      isEstimatedMag: isEstimated,
+      fixedViewing,
       passes: [],
     };
   }
@@ -394,6 +429,7 @@ export function scanVisibleTonight(satellites, observer, options = {}) {
   const hours = options.hours ?? 24;
   const minElevationDeg = options.minElevationDeg ?? 10;
   const maxSatellites = options.maxSatellites ?? 25;
+  const nakedEyeOnly = options.nakedEyeOnly ?? false;
 
   const darkWindows = computeDarkWindows(observer, startDate, hours, 5);
   if (darkWindows.length === 0) {
@@ -426,6 +462,7 @@ export function scanVisibleTonight(satellites, observer, options = {}) {
       });
       if (res.status !== 'ok') continue;
       for (const pass of res.passes) {
+        if (nakedEyeOnly && !pass.nakedEyeVisible) continue;
         if (
           pass.visibility === 'visible' &&
           pass.maxSunlitTwilightElDeg >= minElevationDeg &&

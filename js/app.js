@@ -5,9 +5,14 @@
  */
 import {
   classifyOrbit,
+  classifyViewingQuality,
+  computeApparentMagnitude,
   computeFootprintPolygon,
   computeGroundTrack,
   computeTerminatorPolygon,
+  formatMagnitude,
+  getObserverSolarElevationDeg,
+  getSolarPosition,
   makeObserverGd,
   parseCustomInput,
   propagateSatellite,
@@ -15,7 +20,7 @@ import {
 import { predictPasses, scanVisibleTonight } from './passes.js';
 import { WorldMapRenderer } from './map.js';
 import { PolarSkyRenderer } from './sky.js';
-import { GROUP_INFO, describeSatellite } from './metadata.js';
+import { GROUP_INFO, describeSatellite, getStandardMagnitude } from './metadata.js';
 import {
   computeMedianEpochStats,
   fetchGroupData,
@@ -26,6 +31,7 @@ import {
   saveCustomRawPayloads,
   saveObserverLocation,
   savePrefs,
+  searchPlaces,
 } from './storage.js';
 import { decodeWorldTopology } from './topo.js';
 
@@ -412,12 +418,19 @@ function scheduleRecomputePasses() {
 function getFilteredPasses() {
   if (!state.passResult || state.passResult.status !== 'ok') return [];
   const minEl = state.prefs.minElevationDeg;
-  const visibleOnly = state.prefs.visibleOnly;
+  const filterMode = state.prefs.visibilityFilter || 'all';
 
   return state.passResult.passes.filter((p) => {
     if (p.maxElDeg < minEl) return false;
-    if (visibleOnly) {
+    if (filterMode === 'visible') {
       return p.visibility === 'visible' && p.maxSunlitTwilightElDeg >= minEl;
+    }
+    if (filterMode === 'naked-eye') {
+      return (
+        p.visibility === 'visible' &&
+        p.maxSunlitTwilightElDeg >= minEl &&
+        p.nakedEyeVisible
+      );
     }
     return true;
   });
@@ -430,6 +443,14 @@ function getSelectedPass() {
     getFilteredPasses()[0] ||
     null
   );
+}
+
+function createGearBadge(viewing) {
+  const badge = document.createElement('span');
+  badge.className = `gear-badge gear-${viewing.tier}`;
+  badge.textContent = viewing.label;
+  badge.title = `Estimated viewing requirement: ${viewing.gear}`;
+  return badge;
 }
 
 function renderPassList() {
@@ -450,7 +471,20 @@ function renderPassList() {
     box.className = 'pass-empty';
     const look = res.fixedLook;
     if (look && look.elevationDeg >= 0) {
-      box.textContent = `Geostationary (fixed sky position): Az ${look.azimuthDeg.toFixed(1)}° · El ${look.elevationDeg.toFixed(1)}° · Range ${Math.round(look.rangeKm).toLocaleString()} km`;
+      const summary = document.createElement('div');
+      summary.textContent = `Geostationary (fixed sky position): Az ${look.azimuthDeg.toFixed(1)}° · El ${look.elevationDeg.toFixed(1)}° · Range ${Math.round(look.rangeKm).toLocaleString()} km`;
+      box.appendChild(summary);
+      if (Number.isFinite(res.fixedMag) && res.fixedViewing) {
+        const magRow = document.createElement('div');
+        magRow.style.cssText = 'margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;';
+        const magLabel = document.createElement('span');
+        magLabel.className = 'mono';
+        magLabel.style.fontSize = '11px';
+        magLabel.textContent = `Est. Mag ${formatMagnitude(res.fixedMag, res.isEstimatedMag)}`;
+        magRow.appendChild(magLabel);
+        magRow.appendChild(createGearBadge(res.fixedViewing));
+        box.appendChild(magRow);
+      }
     } else if (look) {
       box.textContent = `Geostationary satellite is permanently below your horizon (El ${look.elevationDeg.toFixed(1)}° from ${state.observer.name}).`;
     } else {
@@ -480,9 +514,16 @@ function renderPassList() {
   if (passes.length === 0) {
     const box = document.createElement('div');
     box.className = 'pass-empty';
-    box.textContent = state.prefs.visibleOnly
-      ? 'No naked-eye visible passes match your current filters in the next 72 hours. Try unchecking "Visible only" or lowering minimum elevation.'
-      : 'No passes exceed the minimum peak elevation in the next 72 hours.';
+    const filterMode = state.prefs.visibilityFilter || 'all';
+    if (filterMode === 'naked-eye') {
+      box.textContent =
+        'No naked-eye visible passes (Mag ≤ 4) match your filters in the next 72 hours. Try switching filter to "Visible Only" (for binoculars/telescope) or "All Passes".';
+    } else if (filterMode === 'visible') {
+      box.textContent =
+        'No twilight-visible passes match your current filters in the next 72 hours. Try switching filter to "All Passes" or lowering minimum elevation.';
+    } else {
+      box.textContent = 'No passes exceed the minimum peak elevation in the next 72 hours.';
+    }
     container.appendChild(box);
     return;
   }
@@ -518,6 +559,10 @@ function renderPassList() {
         : pass.visibility;
     badges.appendChild(visBadge);
 
+    if (pass.viewing) {
+      badges.appendChild(createGearBadge(pass.viewing));
+    }
+
     top.appendChild(timeMain);
     top.appendChild(badges);
 
@@ -525,7 +570,10 @@ function renderPassList() {
     meta.className = 'pass-card-meta mono';
 
     const peakEl = document.createElement('span');
-    peakEl.textContent = `Max ${pass.maxElDeg.toFixed(0)}° @ ${formatDateTime(pass.tcaMs, state.prefs.useUtc, false).slice(0, 5)}`;
+    const magPart = Number.isFinite(pass.bestMag)
+      ? ` · Mag ${formatMagnitude(pass.bestMag, pass.isEstimatedMag)}`
+      : '';
+    peakEl.textContent = `Max ${pass.maxElDeg.toFixed(0)}° @ ${formatDateTime(pass.tcaMs, state.prefs.useUtc, false).slice(0, 5)}${magPart}`;
 
     const dirEl = document.createElement('span');
     dirEl.textContent = `${pass.compassSummary} · ${formatDuration(pass.durationSec)}`;
@@ -748,6 +796,7 @@ function updateTelemetryHud(sat, st) {
     el('hud-azel').textContent = '--';
     el('hud-range').textContent = '--';
     el('hud-illum').textContent = '--';
+    el('hud-mag').textContent = '--';
     el('mob-sat-coords').textContent = 'Propagation unavailable';
     el('mob-sat-status').textContent = '--';
     return;
@@ -773,6 +822,31 @@ function updateTelemetryHud(sat, st) {
       ? `Penumbra (${Math.round((1 - st.shadowFraction) * 100)}%)`
       : 'Eclipsed';
   illumEl.className = `hud-val ${st.sunlit ? 'is-sunlit' : 'is-eclipsed'}`;
+
+  const magEl = el('hud-mag');
+  if (st.elevationDeg <= 0) {
+    magEl.textContent = 'Below horizon';
+  } else if (!st.sunlit) {
+    magEl.textContent = 'Eclipsed (Shadow)';
+  } else {
+    const { stdMag, isEstimated } = getStandardMagnitude(sat);
+    const observerGd = makeObserverGd(state.observer.lat, state.observer.lon, state.observer.alt || 0);
+    const simDate = new Date(state.simMs);
+    const solar = getSolarPosition(simDate);
+    const magInfo = computeApparentMagnitude(st, observerGd, stdMag, solar);
+    if (magInfo) {
+      const solarElDeg = getObserverSolarElevationDeg(simDate, observerGd, solar);
+      const magStr = `Mag ${formatMagnitude(magInfo.magnitude, isEstimated)}`;
+      if (solarElDeg >= -6) {
+        magEl.textContent = `${magStr} (Daylight)`;
+      } else {
+        const vq = classifyViewingQuality(magInfo.magnitude, solarElDeg);
+        magEl.textContent = vq ? `${magStr} (${vq.shortLabel})` : magStr;
+      }
+    } else {
+      magEl.textContent = '--';
+    }
+  }
 
   el('mob-sat-coords').textContent = `Alt ${st.altitudeKm.toFixed(0)} km · El ${st.elevationDeg.toFixed(1)}°`;
   el('mob-sat-status').textContent = st.sunlit ? 'Sunlit' : 'Eclipsed';
@@ -932,10 +1006,26 @@ function openModal(id) {
     el('loc-alt').value = Math.round(state.observer.alt || 0);
     el('loc-name').value = state.observer.name || '';
     el('loc-error').hidden = true;
+    const searchInput = el('loc-search-input');
+    if (searchInput) searchInput.value = '';
+    const searchStatus = el('loc-search-status');
+    if (searchStatus) {
+      searchStatus.textContent = '';
+      searchStatus.hidden = true;
+    }
+    const searchResults = el('loc-search-results');
+    if (searchResults) {
+      searchResults.textContent = '';
+      searchResults.hidden = true;
+    }
   } else if (id === 'custom-modal') {
     el('custom-error').hidden = true;
     renderSavedCustomList();
   } else if (id === 'tonight-modal') {
+    const nakedToggle = el('tonight-naked-eye');
+    if (nakedToggle) {
+      nakedToggle.checked = Boolean(state.prefs.tonightNakedEyeOnly);
+    }
     runVisibleTonightScan();
   }
   el(id).hidden = false;
@@ -948,6 +1038,7 @@ function closeModal(id) {
 async function runVisibleTonightScan() {
   const infoEl = el('tonight-window-info');
   const listEl = el('tonight-list');
+  const nakedEyeOnly = Boolean(state.prefs.tonightNakedEyeOnly);
   infoEl.textContent = 'Loading bright satellite catalog & scanning twilight windows...';
   listEl.textContent = '';
 
@@ -964,6 +1055,7 @@ async function runVisibleTonightScan() {
     hours: 24,
     minElevationDeg: state.prefs.minElevationDeg,
     maxSatellites: 30,
+    nakedEyeOnly,
   });
 
   if (darkWindows.length === 0) {
@@ -981,7 +1073,9 @@ async function runVisibleTonightScan() {
   if (sightings.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'pass-empty';
-    empty.textContent = `No visible passes ≥ ${state.prefs.minElevationDeg}° found over the next 24 hours.`;
+    empty.textContent = nakedEyeOnly
+      ? `No naked-eye visible passes (Mag ≤ 4) ≥ ${state.prefs.minElevationDeg}° found over the next 24 hours. Uncheck "Naked eye only" to see binocular/telescope targets.`
+      : `No visible passes ≥ ${state.prefs.minElevationDeg}° found over the next 24 hours.`;
     listEl.appendChild(empty);
     return;
   }
@@ -1004,17 +1098,28 @@ async function runVisibleTonightScan() {
     sub.className = 'mono';
     sub.style.fontSize = '11px';
     sub.style.color = 'var(--text-muted)';
-    sub.textContent = `${formatDateTime(pass.aosMs, state.prefs.useUtc, true)} · ${pass.compassSummary} · ${formatDuration(pass.durationSec)}`;
+    const magText = Number.isFinite(pass.bestMag)
+      ? ` · Mag ${formatMagnitude(pass.bestMag, pass.isEstimatedMag)}`
+      : '';
+    sub.textContent = `${formatDateTime(pass.aosMs, state.prefs.useUtc, true)} · ${pass.compassSummary} · ${formatDuration(pass.durationSec)}${magText}`;
 
     left.appendChild(title);
     left.appendChild(sub);
 
+    const rightWrap = document.createElement('div');
+    rightWrap.style.cssText = 'display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0;';
+
+    if (pass.viewing) {
+      rightWrap.appendChild(createGearBadge(pass.viewing));
+    }
+
     const right = document.createElement('span');
     right.className = 'vis-badge vis-visible mono';
     right.textContent = `Max ${pass.maxElDeg.toFixed(0)}°`;
+    rightWrap.appendChild(right);
 
     row.appendChild(left);
-    row.appendChild(right);
+    row.appendChild(rightWrap);
 
     row.addEventListener('click', () => {
       closeModal('tonight-modal');
@@ -1092,6 +1197,94 @@ function populatePresetCities() {
     });
     container.appendChild(btn);
   }
+}
+
+let locSearchSeq = 0;
+let locSearchDebounceTimer = null;
+
+async function performLocationSearch(rawQuery, { immediate = false } = {}) {
+  const query = String(rawQuery || '').trim();
+  const statusEl = el('loc-search-status');
+  const resultsEl = el('loc-search-results');
+  const errEl = el('loc-error');
+
+  if (query.length < 2) {
+    locSearchSeq += 1;
+    resultsEl.textContent = '';
+    resultsEl.hidden = true;
+    if (immediate && query.length > 0) {
+      statusEl.textContent = 'Enter at least 2 characters to search.';
+      statusEl.hidden = false;
+    } else {
+      statusEl.textContent = '';
+      statusEl.hidden = true;
+    }
+    return;
+  }
+
+  const seq = ++locSearchSeq;
+  statusEl.textContent = 'Searching cities...';
+  statusEl.hidden = false;
+
+  const { results, source } = await searchPlaces(query);
+  if (seq !== locSearchSeq) return;
+
+  resultsEl.textContent = '';
+  if (!results || results.length === 0) {
+    resultsEl.hidden = true;
+    statusEl.textContent = 'No matching cities or places found. Try another spelling or enter coordinates manually.';
+    statusEl.hidden = false;
+    return;
+  }
+
+  statusEl.textContent =
+    source === 'offline'
+      ? 'Offline city matches (live search unavailable) — select a place:'
+      : 'Select a place to fill coordinates:';
+  statusEl.hidden = false;
+
+  for (const place of results) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'loc-result-row';
+
+    const mainCol = document.createElement('div');
+    mainCol.className = 'loc-result-main';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'loc-result-name';
+    nameSpan.textContent = place.displayName || place.name;
+    mainCol.appendChild(nameSpan);
+
+    if (place.detail) {
+      const detailSpan = document.createElement('span');
+      detailSpan.className = 'loc-result-detail';
+      detailSpan.textContent = place.detail;
+      mainCol.appendChild(detailSpan);
+    }
+
+    const coordSpan = document.createElement('span');
+    coordSpan.className = 'loc-result-coords mono';
+    coordSpan.textContent = `${place.lat.toFixed(2)}°, ${place.lon.toFixed(2)}°`;
+
+    row.appendChild(mainCol);
+    row.appendChild(coordSpan);
+
+    row.addEventListener('click', () => {
+      el('loc-lat').value = place.lat.toFixed(4);
+      el('loc-lon').value = place.lon.toFixed(4);
+      el('loc-alt').value = String(Math.round(place.alt || 0));
+      el('loc-name').value = place.displayName || place.name;
+      errEl.hidden = true;
+      resultsEl.textContent = '';
+      resultsEl.hidden = true;
+      statusEl.textContent = `Selected ${place.displayName || place.name} — click Save Location to apply.`;
+      statusEl.hidden = false;
+    });
+
+    resultsEl.appendChild(row);
+  }
+  resultsEl.hidden = false;
 }
 
 function applyObserverLocation(loc) {
@@ -1263,12 +1456,43 @@ function wireEvents() {
   });
 
   // Pass filters
-  el('filter-visible').addEventListener('change', (e) => {
-    state.prefs.visibleOnly = e.target.checked;
+  el('filter-visibility').addEventListener('change', (e) => {
+    state.prefs.visibilityFilter = e.target.value;
     savePrefs(state.prefs);
     renderPassList();
     updateCountdownBanner();
     refreshAllViews(false);
+  });
+
+  el('tonight-naked-eye').addEventListener('change', (e) => {
+    state.prefs.tonightNakedEyeOnly = e.target.checked;
+    savePrefs(state.prefs);
+    runVisibleTonightScan();
+  });
+
+  el('loc-search-input').addEventListener('input', (e) => {
+    clearTimeout(locSearchDebounceTimer);
+    const val = e.target.value;
+    if (val.trim().length < 2) {
+      performLocationSearch(val);
+      return;
+    }
+    locSearchDebounceTimer = setTimeout(() => {
+      performLocationSearch(val);
+    }, 300);
+  });
+
+  el('loc-search-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(locSearchDebounceTimer);
+      performLocationSearch(e.target.value, { immediate: true });
+    }
+  });
+
+  el('loc-search-btn').addEventListener('click', () => {
+    clearTimeout(locSearchDebounceTimer);
+    performLocationSearch(el('loc-search-input').value, { immediate: true });
   });
 
   el('filter-min-el').addEventListener('change', (e) => {
@@ -1416,9 +1640,13 @@ function registerServiceWorkerIfSupported() {
 async function init() {
   // Apply saved UI prefs
   el('location-label').textContent = state.observer.name;
-  el('filter-visible').checked = state.prefs.visibleOnly;
+  el('filter-visibility').value = state.prefs.visibilityFilter || 'all';
   el('filter-min-el').value = String(state.prefs.minElevationDeg);
   el('tz-toggle').textContent = state.prefs.useUtc ? 'UTC' : 'Local';
+  const tonightToggle = el('tonight-naked-eye');
+  if (tonightToggle) {
+    tonightToggle.checked = Boolean(state.prefs.tonightNakedEyeOnly);
+  }
   document.querySelectorAll('[data-proj]').forEach((b) =>
     b.classList.toggle('is-active', b.dataset.proj === state.prefs.projection)
   );

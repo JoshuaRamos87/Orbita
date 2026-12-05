@@ -2,7 +2,7 @@
  * Interactive Sky-View Polar Radar Renderer (Azimuth / Elevation).
  * Oriented for looking up at the night sky: North top, East LEFT, South bottom, West RIGHT.
  */
-import { DEG2RAD } from './orbit.js';
+import { DEG2RAD, formatMagnitude } from './orbit.js';
 
 const COLORS = {
   bg: '#0B1220',
@@ -267,7 +267,10 @@ export class PolarSkyRenderer {
         : hp.pt.sunlit
         ? 'Daylight'
         : 'Eclipsed';
-      const label = `${this._formatTimeSec(hp.pt.timeMs)} · Az ${hp.pt.azDeg.toFixed(0)}° El ${hp.pt.elDeg.toFixed(0)}° · ${status}`;
+      const magText = Number.isFinite(hp.pt.apparentMag)
+        ? ` · Mag ${formatMagnitude(hp.pt.apparentMag)}`
+        : '';
+      const label = `${this._formatTimeSec(hp.pt.timeMs)} · Az ${hp.pt.azDeg.toFixed(0)}° El ${hp.pt.elDeg.toFixed(0)}° · ${status}${magText}`;
       ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
       const w = ctx.measureText(label).width + 12;
       const bx = Math.max(8, Math.min(this.width - w - 8, hp.x - w / 2));

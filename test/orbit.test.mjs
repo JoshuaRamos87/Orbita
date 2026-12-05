@@ -4,10 +4,14 @@ import test from 'node:test';
 
 import {
   classifyOrbit,
+  classifyViewingQuality,
+  computeApparentMagnitude,
   computeFootprintPolygon,
   computeGroundTrack,
   computeTerminatorPolygon,
+  formatMagnitude,
   getObserverSolarElevationDeg,
+  getSolarPosition,
   isNeverVisibleFromLatitude,
   makeObserverGd,
   parseCustomInput,
@@ -15,7 +19,8 @@ import {
   propagateSatellite,
 } from '../js/orbit.js';
 import { computeDarkWindows, predictPasses, scanVisibleTonight } from '../js/passes.js';
-import { GROUP_INFO, describeSatellite, parseLaunchYear } from '../js/metadata.js';
+import { GROUP_INFO, describeSatellite, getStandardMagnitude, parseLaunchYear } from '../js/metadata.js';
+import { loadPrefs, savePrefs, searchPlaces } from '../js/storage.js';
 import { decodeWorldTopology } from '../js/topo.js';
 
 const fallbackJson = JSON.parse(
@@ -300,4 +305,137 @@ test('catalog metadata describes curated targets, rocket bodies/debris, launch y
   assert.equal(debDesc.role, 'Tracked Space Debris');
   assert.equal(debDesc.launchYear, 1982);
 });
+
+test('computes apparent visual magnitude and viewing gear tiers across LEO and GEO regimes', () => {
+  const iss = parseOmmRecord(fallbackJson.groups.stations.find((r) => r.NORAD_CAT_ID === 25544), 'stations');
+  const issStd = getStandardMagnitude(iss);
+  assert.equal(issStd.stdMag, -1.8);
+  assert.equal(issStd.isEstimated, false);
+
+  const goes18 = parseOmmRecord(fallbackJson.groups.weather.find((r) => r.NORAD_CAT_ID === 51850), 'weather');
+  const goesStd = getStandardMagnitude(goes18);
+  assert.equal(goesStd.stdMag, 4.5);
+
+  const obsGd = makeObserverGd(SF_OBS.lat, SF_OBS.lon, SF_OBS.alt);
+  const solar = getSolarPosition(EPOCH_DATE);
+
+  // Verify eclipsed / below-horizon states return null
+  assert.equal(computeApparentMagnitude({ sunlit: false, elevationDeg: 45, rangeKm: 500, eci: { x: 7000, y: 0, z: 0 } }, obsGd, -1.8, solar), null);
+  assert.equal(computeApparentMagnitude({ sunlit: true, elevationDeg: -2, rangeKm: 2500, eci: { x: 7000, y: 0, z: 0 } }, obsGd, -1.8, solar), null);
+
+  // Verify tier thresholds
+  assert.equal(classifyViewingQuality(-2.5, -18).tier, 'bright');
+  assert.equal(classifyViewingQuality(2.5, -18).tier, 'naked-eye');
+  assert.equal(classifyViewingQuality(5.5, -18).tier, 'binoculars');
+  const tele = classifyViewingQuality(12.4, -18);
+  assert.equal(tele.tier, 'telescope');
+  assert.equal(tele.label, 'Telescope Only');
+  assert.equal(tele.nakedEye, false);
+  assert.equal(classifyViewingQuality(null), null);
+  assert.equal(formatMagnitude(-2.84, false), '-2.8');
+  assert.equal(formatMagnitude(4.52, true), '~+4.5');
+
+  // Verify GEO target GOES-18 predicts Telescope Only magnitude (~+12 range)
+  const goesPasses = predictPasses(goes18, SF_OBS, { startDate: EPOCH_DATE });
+  assert.equal(goesPasses.status, 'geostationary');
+  assert.ok(goesPasses.fixedLook && goesPasses.fixedLook.elevationDeg > 0);
+  assert.ok(Number.isFinite(goesPasses.fixedMag) && goesPasses.fixedMag > 9, `Expected faint GEO mag, got ${goesPasses.fixedMag}`);
+  assert.equal(goesPasses.fixedViewing?.tier, 'telescope');
+  assert.equal(goesPasses.fixedViewing?.label, 'Telescope Only');
+});
+
+test('LEO pass predictor populates per-arc magnitudes, viewing quality, and nakedEyeOnly filter', () => {
+  const iss = parseOmmRecord(fallbackJson.groups.stations.find((r) => r.NORAD_CAT_ID === 25544), 'stations');
+  const pred = predictPasses(iss, SF_OBS, { startDate: EPOCH_DATE, hours: 72, minElevationDeg: 10 });
+  assert.equal(pred.status, 'ok');
+  assert.ok(pred.passes.length > 0);
+
+  for (const pass of pred.passes) {
+    const sunlitPts = pass.arc.filter((p) => p.sunlit && p.elDeg > 0);
+    for (const pt of sunlitPts) {
+      assert.ok(Number.isFinite(pt.apparentMag), 'Expected finite apparentMag on sunlit point');
+      assert.ok(pt.viewing && typeof pt.viewing.tier === 'string');
+    }
+    if (pass.visibility === 'visible') {
+      assert.ok(Number.isFinite(pass.bestMag));
+      assert.ok(pass.viewing);
+      assert.equal(pass.nakedEyeVisible, pass.viewing.nakedEye);
+    } else if (pass.visibility === 'eclipsed') {
+      assert.equal(pass.viewing, null);
+      assert.equal(pass.nakedEyeVisible, false);
+    }
+  }
+
+  const satPool = [
+    iss,
+    parseOmmRecord(fallbackJson.groups.visual.find((r) => r.NORAD_CAT_ID === 20580), 'visual'),
+    parseOmmRecord(fallbackJson.groups.weather.find((r) => r.NORAD_CAT_ID === 43013), 'weather'),
+  ];
+  const nakedScan = scanVisibleTonight(satPool, SF_OBS, {
+    startDate: EPOCH_DATE,
+    hours: 48,
+    minElevationDeg: 10,
+    nakedEyeOnly: true,
+  });
+  for (const p of nakedScan.sightings) {
+    assert.equal(p.visibility, 'visible');
+    assert.equal(p.nakedEyeVisible, true);
+  }
+});
+
+test('searchPlaces supports offline gazetteer fallback for global cities and prefs load cleanly', async () => {
+  const failFetch = async () => {
+    throw new Error('Network disabled');
+  };
+
+  const emptyRes = await searchPlaces('a', { fetchImpl: failFetch });
+  assert.equal(emptyRes.source, 'empty');
+  assert.deepEqual(emptyRes.results, []);
+
+  const austin = await searchPlaces('Austin', { fetchImpl: failFetch });
+  assert.equal(austin.source, 'offline');
+  assert.ok(austin.results.length >= 1);
+  assert.equal(austin.results[0].name, 'Austin');
+  assert.equal(austin.results[0].displayName, 'Austin, US');
+  assert.ok(Math.abs(austin.results[0].lat - 30.2672) < 0.05);
+  assert.ok(Math.abs(austin.results[0].lon - -97.7431) < 0.05);
+
+  const tokyo = await searchPlaces('Tokyo', { fetchImpl: failFetch });
+  assert.equal(tokyo.source, 'offline');
+  assert.ok(tokyo.results.length >= 1);
+  assert.equal(tokyo.results[0].name, 'Tokyo');
+  assert.equal(tokyo.results[0].displayName, 'Tokyo, JP');
+
+  const onlineMock = await searchPlaces('Reykjavik', {
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        results: [
+          {
+            name: 'Reykjavik',
+            admin1: 'Capital Region',
+            country: 'Iceland',
+            country_code: 'IS',
+            latitude: 64.1355,
+            longitude: -21.8954,
+            elevation: 15,
+          },
+        ],
+      }),
+    }),
+  });
+  assert.equal(onlineMock.source, 'online');
+  assert.equal(onlineMock.results[0].displayName, 'Reykjavik, IS');
+
+  // Migrates legacy localStorage visibleOnly flag if present in mocked storage
+  globalThis.localStorage = {
+    getItem: () => JSON.stringify({ projection: 'globe', visibleOnly: true, minElevationDeg: 20 }),
+    setItem: () => {},
+  };
+  const migrated = loadPrefs();
+  assert.equal(migrated.visibilityFilter, 'visible');
+  assert.equal(migrated.tonightNakedEyeOnly, true);
+  delete globalThis.localStorage;
+});
+
 
