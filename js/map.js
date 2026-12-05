@@ -3,7 +3,7 @@
  * Renders Natural Earth 110m landmasses, borders, solar terminator, geodesic horizon
  * footprint, antimeridian-safe ground tracks, observer marker, and live satellites.
  */
-import { DEG2RAD, RAD2DEG } from './orbit.js';
+import { DEG2RAD, RAD2DEG, wrapLonDeg } from './orbit.js';
 
 const COLORS = {
   bg: '#070B14',
@@ -98,9 +98,11 @@ export class WorldMapRenderer {
 
     this.hoveredSatId = null;
     this.screenPositions = []; // [{ satId, x, y, name }]
-    this.isDragging = false;
+    this.activePointers = new Map();
+    this.downPoint = null;
     this.dragMoved = false;
-    this.lastPointer = null;
+    this.prevPinchDist = null;
+    this.prevPinchMid = null;
 
     this._initEvents();
     this._initResizeObserver();
@@ -182,12 +184,45 @@ export class WorldMapRenderer {
     resize();
   }
 
+  _applyDragDelta(dx, dy) {
+    if (this.projection === '2d') {
+      const { scale } = this._get2dTransform();
+      this.centerLon2d -= dx / scale;
+      this.centerLat2d += dy / scale;
+      this._clamp2dPan();
+    } else {
+      const radiusPx = Math.max(80, Math.min(this.width, this.height) * 0.43 * this.globeZoom);
+      const sens = (RAD2DEG / radiusPx) * 1.15;
+      this.globeLon = wrapLonDeg(this.globeLon - dx * sens);
+      this.globeLat = clamp(this.globeLat + dy * sens, -85, 85);
+    }
+  }
+
   _initEvents() {
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.isDragging = true;
-      this.dragMoved = false;
-      this.lastPointer = { x: e.clientX, y: e.clientY };
-      this.canvas.setPointerCapture?.(e.pointerId);
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try {
+        this.canvas.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore if capture is unsupported
+      }
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 1) {
+        this.dragMoved = false;
+        this.downPoint = { x: e.clientX, y: e.clientY };
+        this.prevPinchDist = null;
+        this.prevPinchMid = null;
+      } else if (this.activePointers.size === 2) {
+        this.dragMoved = true;
+        const pts = [...this.activePointers.values()];
+        this.prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        this.prevPinchMid = {
+          x: (pts[0].x + pts[1].x) * 0.5,
+          y: (pts[0].y + pts[1].y) * 0.5,
+        };
+      }
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
@@ -195,53 +230,112 @@ export class WorldMapRenderer {
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
 
-      if (this.isDragging && this.lastPointer) {
-        const dx = e.clientX - this.lastPointer.x;
-        const dy = e.clientY - this.lastPointer.y;
-        if (Math.hypot(dx, dy) > 2) this.dragMoved = true;
-        this.lastPointer = { x: e.clientX, y: e.clientY };
+      if (this.activePointers.has(e.pointerId)) {
+        e.preventDefault();
+        const prev = this.activePointers.get(e.pointerId);
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-        if (this.projection === '2d') {
-          const { scale } = this._get2dTransform();
-          this.centerLon2d -= dx / scale;
-          this.centerLat2d += dy / scale;
-          this._clamp2dPan();
-        } else {
-          const sens = 0.35 / this.globeZoom;
-          this.globeLon -= dx * sens;
-          this.globeLat = clamp(this.globeLat + dy * sens, -85, 85);
+        if (this.activePointers.size === 1) {
+          const dx = e.clientX - prev.x;
+          const dy = e.clientY - prev.y;
+          const moveThreshold = e.pointerType === 'touch' ? 8 : 3;
+          if (
+            this.downPoint &&
+            Math.hypot(e.clientX - this.downPoint.x, e.clientY - this.downPoint.y) > moveThreshold
+          ) {
+            this.dragMoved = true;
+          }
+          if (dx !== 0 || dy !== 0) {
+            this._applyDragDelta(dx, dy);
+            this.render();
+          }
+          return;
         }
-        this.render();
-        return;
+
+        if (this.activePointers.size >= 2) {
+          this.dragMoved = true;
+          const pts = [...this.activePointers.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const mid = {
+            x: (pts[0].x + pts[1].x) * 0.5,
+            y: (pts[0].y + pts[1].y) * 0.5,
+          };
+
+          if (this.prevPinchMid) {
+            const dx = mid.x - this.prevPinchMid.x;
+            const dy = mid.y - this.prevPinchMid.y;
+            if (dx !== 0 || dy !== 0) {
+              this._applyDragDelta(dx, dy);
+            }
+          }
+          if (this.prevPinchDist > 10 && dist > 10) {
+            const factor = dist / this.prevPinchDist;
+            if (this.projection === '2d') {
+              this.zoom2d = clamp(this.zoom2d * factor, 1, 8);
+              this._clamp2dPan();
+            } else {
+              this.globeZoom = clamp(this.globeZoom * factor, 0.85, 4);
+            }
+          }
+          this.prevPinchDist = dist;
+          this.prevPinchMid = mid;
+          this.render();
+          return;
+        }
       }
 
-      const hit = this.getSatelliteAtPoint(px, py);
-      const nextHover = hit ? hit.satId : null;
-      this.canvas.style.cursor = hit ? 'pointer' : 'grab';
-      if (nextHover !== this.hoveredSatId) {
-        this.hoveredSatId = nextHover;
-        this.render();
+      if (e.pointerType !== 'touch') {
+        const hit = this.getSatelliteAtPoint(px, py);
+        const nextHover = hit ? hit.satId : null;
+        this.canvas.style.cursor = hit ? 'pointer' : 'grab';
+        if (nextHover !== this.hoveredSatId) {
+          this.hoveredSatId = nextHover;
+          this.render();
+        }
+        this.callbacks.onHover?.(hit, px, py);
       }
-      this.callbacks.onHover?.(hit, px, py);
     });
 
-    const endDrag = (e) => {
-      if (!this.isDragging) return;
-      this.isDragging = false;
-      if (!this.dragMoved) {
+    const endDrag = (e, isCancel = false) => {
+      try {
+        if (this.canvas.hasPointerCapture?.(e.pointerId)) {
+          this.canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore
+      }
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.delete(e.pointerId);
+
+      if (this.activePointers.size < 2) {
+        this.prevPinchDist = null;
+        this.prevPinchMid = null;
+      }
+
+      if (!isCancel && !this.dragMoved && this.activePointers.size === 0) {
         const rect = this.canvas.getBoundingClientRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
-        const hit = this.getSatelliteAtPoint(px, py);
+        const hitRadius = e.pointerType === 'touch' ? 24 : 14;
+        const hit = this.getSatelliteAtPoint(px, py, hitRadius);
         if (hit) {
           this.callbacks.onSelect?.(hit.satId);
         }
       }
-      this.lastPointer = null;
+      if (this.activePointers.size === 0) {
+        this.downPoint = null;
+      }
     };
 
-    this.canvas.addEventListener('pointerup', endDrag);
-    this.canvas.addEventListener('pointercancel', endDrag);
+    this.canvas.addEventListener('pointerup', (e) => endDrag(e, false));
+    this.canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
+    this.canvas.addEventListener('lostpointercapture', (e) => endDrag(e, true));
+    window.addEventListener('blur', () => {
+      this.activePointers.clear();
+      this.downPoint = null;
+      this.prevPinchDist = null;
+      this.prevPinchMid = null;
+    });
     this.canvas.addEventListener('pointerleave', () => {
       if (this.hoveredSatId !== null) {
         this.hoveredSatId = null;
@@ -249,6 +343,15 @@ export class WorldMapRenderer {
       }
       this.callbacks.onHover?.(null);
     });
+
+    // iOS Safari safeguard against page rubber-band/scroll hijacking during canvas drag
+    this.canvas.addEventListener(
+      'touchmove',
+      (e) => {
+        e.preventDefault();
+      },
+      { passive: false }
+    );
 
     this.canvas.addEventListener(
       'wheel',
