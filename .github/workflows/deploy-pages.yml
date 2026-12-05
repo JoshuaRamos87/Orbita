@@ -38,12 +38,48 @@ jobs:
       - name: Run orbital math verification tests
         run: node --test test/orbit.test.mjs
 
-      - name: Stage static site artifact
+      - name: Stage static site artifact with commit cache-busting
         run: |
           mkdir -p _site
           cp index.html styles.css manifest.json sw.js _site/
           cp -r assets data js _site/
           touch _site/.nojekyll
+
+          node -e '
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const ver = (process.env.GITHUB_SHA || Date.now().toString(36)).slice(0, 8);
+
+          // 1. Stamp index.html asset URLs
+          let html = fs.readFileSync("_site/index.html", "utf8");
+          html = html.replace(/\?v=v4\b/g, `?v=${ver}`);
+          fs.writeFileSync("_site/index.html", html);
+
+          // 2. Stamp relative ES module imports in _site/js/*.js (excluding vendor)
+          const jsDir = "_site/js";
+          for (const file of fs.readdirSync(jsDir)) {
+            if (!file.endsWith(".js")) continue;
+            const full = path.join(jsDir, file);
+            let src = fs.readFileSync(full, "utf8");
+            src = src.replace(
+              /(from\s+["'\''])(\.\/(?!vendor\/)[^"'\''?]+\.js)(["'\''])/g,
+              `$1$2?v=${ver}$3`
+            );
+            fs.writeFileSync(full, src);
+          }
+
+          // 3. Stamp sw.js BUILD_VERSION and versioned APP_ASSETS URLs
+          let sw = fs.readFileSync("_site/sw.js", "utf8");
+          sw = sw.replace(/const BUILD_VERSION = '\''[^'\'']+'\''/, `const BUILD_VERSION = '\''${ver}'\''`);
+          sw = sw.replace(/\?v=v4\b/g, `?v=${ver}`);
+          sw = sw.replace(/('\''\.\/js\/(?!vendor\/)[^'\''?]+\.js)('\'')/g, `$1?v=${ver}$2`);
+          fs.writeFileSync("_site/sw.js", sw);
+
+          console.log(`Stamped _site assets with build version: ${ver}`);
+          '
+
+          node --check _site/sw.js
+          for f in _site/js/*.js; do node --check "$f"; done
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

@@ -15,6 +15,7 @@ import {
   propagateSatellite,
 } from '../js/orbit.js';
 import { computeDarkWindows, predictPasses, scanVisibleTonight } from '../js/passes.js';
+import { GROUP_INFO, describeSatellite, parseLaunchYear } from '../js/metadata.js';
 import { decodeWorldTopology } from '../js/topo.js';
 
 const fallbackJson = JSON.parse(
@@ -253,3 +254,50 @@ test('decodes Natural Earth world-110m TopoJSON cleanly with Antarctica polar fl
     }
   }
 });
+
+test('catalog metadata describes curated targets, rocket bodies/debris, launch years, and LEO/GEO orbits', () => {
+  assert.equal(GROUP_INFO.visual.label, 'Brightest');
+  assert.equal(GROUP_INFO.stations.shape, 'diamond');
+  assert.equal(GROUP_INFO.weather.shape, 'square');
+
+  assert.equal(parseLaunchYear('1998-067A'), 1998);
+  assert.equal(parseLaunchYear('2026-052A'), 2026);
+  assert.equal(parseLaunchYear('invalid'), null);
+
+  const iss = parseOmmRecord(fallbackJson.groups.stations.find((r) => r.NORAD_CAT_ID === 25544), 'stations');
+  const issDesc = describeSatellite(iss);
+  assert.equal(issDesc.role, 'Crewed Space Station');
+  assert.equal(issDesc.launchYear, 1998);
+  assert.match(issDesc.orbitSummary, /Low Earth Orbit/);
+
+  const goes18 = parseOmmRecord(fallbackJson.groups.weather.find((r) => r.NORAD_CAT_ID === 51850), 'weather');
+  const goesProp = propagateSatellite(goes18, EPOCH_DATE);
+  const goesDesc = describeSatellite(goes18, goesProp);
+  assert.match(goesDesc.role, /Geostationary Weather/);
+  assert.match(goesDesc.orbitSummary, /Geostationary · hovers fixed/);
+
+  const rbDesc = describeSatellite({
+    noradId: 88888,
+    name: 'ARIANE 5 R/B',
+    objectId: '2019-011B',
+    group: 'visual',
+    meanMotion: 14.5,
+    eccentricity: 0.002,
+    inclination: 98.2,
+  });
+  assert.equal(rbDesc.role, 'Spent Rocket Body');
+  assert.equal(rbDesc.launchYear, 2019);
+
+  const debDesc = describeSatellite({
+    noradId: 88889,
+    name: 'COSMOS 1408 DEB',
+    objectId: '1982-092K',
+    group: 'visual',
+    meanMotion: 15.2,
+    eccentricity: 0.003,
+    inclination: 82.5,
+  });
+  assert.equal(debDesc.role, 'Tracked Space Debris');
+  assert.equal(debDesc.launchYear, 1982);
+});
+

@@ -1058,15 +1058,39 @@ export class WorldMapRenderer {
     ctx.restore();
   }
 
+  _traceMarkerShape(ctx, shape, x, y, r) {
+    ctx.beginPath();
+    if (shape === 'diamond') {
+      const d = r * 1.18;
+      ctx.moveTo(x, y - d);
+      ctx.lineTo(x + d, y);
+      ctx.lineTo(x, y + d);
+      ctx.lineTo(x - d, y);
+      ctx.closePath();
+    } else if (shape === 'square') {
+      const s = r * 1.65;
+      ctx.rect(x - s / 2, y - s / 2, s, s);
+    } else {
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+  }
+
   _drawSatMarker(ctx, satState, x, y) {
     const isSelected = satState.id === this.state.selectedSatId;
     const isHovered = satState.id === this.hoveredSatId;
     const sunlit = satState.propagated.sunlit;
+    const shape =
+      satState.group === 'stations'
+        ? 'diamond'
+        : satState.group === 'weather' || satState.isGeostationary
+        ? 'square'
+        : 'circle';
 
     this.screenPositions.push({
       satId: satState.id,
       name: satState.name,
       noradId: satState.noradId,
+      group: satState.group,
       x,
       y,
       propagated: satState.propagated,
@@ -1078,11 +1102,10 @@ export class WorldMapRenderer {
       ctx.strokeStyle = COLORS.satSelected;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.arc(x, y, 9.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(x, y, 4.4, 0, Math.PI * 2);
+      this._traceMarkerShape(ctx, shape, x, y, 4.6);
       ctx.fillStyle = sunlit ? COLORS.satSunlit : COLORS.satEclipsed;
       ctx.fill();
       ctx.strokeStyle = '#070B14';
@@ -1091,8 +1114,7 @@ export class WorldMapRenderer {
 
       this._drawLabel(ctx, satState.name, x + 13, y);
     } else {
-      ctx.beginPath();
-      ctx.arc(x, y, isHovered ? 4.5 : 3.2, 0, Math.PI * 2);
+      this._traceMarkerShape(ctx, shape, x, y, isHovered ? 4.5 : 3.3);
       ctx.fillStyle = sunlit ? COLORS.satSunlit : COLORS.satDefault;
       ctx.fill();
       if (isHovered) {

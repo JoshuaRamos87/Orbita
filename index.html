@@ -17,7 +17,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=v4" />
 </head>
 <body>
   <div id="app-shell" class="app-shell" data-mobile-tab="map">
@@ -28,23 +28,26 @@
       </div>
 
       <div class="topbar-controls">
-        <nav class="segmented" aria-label="Satellite groups">
-          <button type="button" id="group-stations" class="seg-btn is-active" data-group="stations">Stations</button>
-          <button type="button" id="group-visual" class="seg-btn" data-group="visual">Visual</button>
-          <button type="button" id="group-weather" class="seg-btn" data-group="weather">Weather</button>
-          <button type="button" id="group-custom" class="seg-btn" data-group="custom">Custom</button>
+        <nav class="segmented" aria-label="Satellite catalogs">
+          <button type="button" id="group-stations" class="seg-btn is-active" data-group="stations">Stations <span class="seg-count mono"></span></button>
+          <button type="button" id="group-visual" class="seg-btn" data-group="visual">Brightest <span class="seg-count mono"></span></button>
+          <button type="button" id="group-weather" class="seg-btn" data-group="weather">Weather <span class="seg-count mono"></span></button>
+          <button type="button" id="group-custom" class="seg-btn" data-group="custom">Custom <span class="seg-count mono"></span></button>
         </nav>
         <button type="button" id="open-custom-btn" class="mini-btn" title="Import TLE or OMM JSON">+ TLE</button>
 
         <div class="search-wrap">
-          <label for="sat-search" class="sr-only">Search satellites</label>
-          <input
-            id="sat-search"
-            class="search-input"
-            type="search"
-            placeholder="Search target or NORAD ID..."
-            autocomplete="off"
-          />
+          <div class="search-row">
+            <label for="sat-search" class="sr-only">Search satellites</label>
+            <input
+              id="sat-search"
+              class="search-input"
+              type="search"
+              placeholder="Search or browse targets..."
+              autocomplete="off"
+            />
+            <button type="button" id="browse-group-btn" class="mini-btn" title="Browse all satellites in the active catalog">Browse</button>
+          </div>
           <div id="search-dropdown" class="search-dropdown" hidden></div>
         </div>
       </div>
@@ -70,11 +73,12 @@
     </div>
 
     <div class="mobile-bar">
-      <div class="mobile-telemetry mono">
+      <button type="button" id="mob-telemetry-btn" class="mobile-telemetry mono" aria-expanded="false" title="Tap for satellite details">
         <span id="mob-sat-name">ISS (ZARYA)</span>
         <span id="mob-sat-coords">Alt -- km · El --°</span>
         <span id="mob-sat-status">--</span>
-      </div>
+        <span id="mob-info-hint" class="mob-info-hint">Info ▴</span>
+      </button>
       <div class="mobile-tabs" role="tablist">
         <button type="button" id="mob-tab-map" class="mobile-tab is-active" data-tab="map">Map</button>
         <button type="button" id="mob-tab-sky" class="mobile-tab" data-tab="sky">Sky Radar</button>
@@ -87,14 +91,29 @@
         <div class="map-stage">
           <canvas id="world-map"></canvas>
 
-          <div class="hud-overlay">
+          <button type="button" id="target-info-pill" class="info-reopen-pill" hidden>
+            <span id="pill-sat-name">ISS (ZARYA)</span>
+            <span class="pill-hint mono">Details</span>
+          </button>
+
+          <aside id="target-info-panel" class="hud-overlay" aria-label="Selected target details">
+            <div class="sheet-handle" aria-hidden="true"></div>
             <div class="hud-head">
               <div class="hud-sat-title">
-                <span id="hud-sat-name" class="hud-sat-name">ISS (ZARYA)</span>
+                <div class="hud-title-row">
+                  <span id="hud-sat-name" class="hud-sat-name">ISS (ZARYA)</span>
+                  <span id="info-role-badge" class="role-badge">Crewed Space Station</span>
+                </div>
                 <span id="hud-sat-id" class="hud-sat-meta mono">#25544 · LEO</span>
               </div>
-              <button type="button" id="center-sat-btn" class="mini-btn" title="Center globe/map on target">Center</button>
+              <button type="button" id="target-info-close" class="mini-btn" aria-label="Close target info">×</button>
             </div>
+
+            <div id="info-about" class="info-about">
+              <p id="info-description" class="info-desc"></p>
+              <div id="info-meta" class="info-meta mono"></div>
+            </div>
+
             <div class="hud-grid mono">
               <div class="hud-cell">
                 <span class="hud-label">Lat / Lon</span>
@@ -120,8 +139,22 @@
                 <span class="hud-label">Illumination</span>
                 <span id="hud-illum" class="hud-val">--</span>
               </div>
+              <div class="hud-cell">
+                <span class="hud-label">Period / Incl.</span>
+                <span id="hud-period" class="hud-val">--</span>
+              </div>
+              <div class="hud-cell">
+                <span class="hud-label">Horizon Radius</span>
+                <span id="hud-footprint" class="hud-val">--</span>
+              </div>
             </div>
-          </div>
+
+            <div id="info-actions" class="info-actions">
+              <button type="button" id="center-sat-btn" class="mini-btn" title="Center globe/map on target">Center</button>
+              <button type="button" id="info-passes-btn" class="mini-btn">Passes</button>
+              <button type="button" id="info-sky-btn" class="mini-btn">Sky Radar</button>
+            </div>
+          </aside>
 
           <div class="map-controls">
             <div id="quick-pins" class="quick-pins">
@@ -140,6 +173,14 @@
               <button type="button" id="zoom-out" class="zoom-btn" title="Zoom out">−</button>
               <button type="button" id="zoom-reset" class="zoom-btn" title="Reset view">Reset</button>
             </div>
+          </div>
+
+          <div id="catalog-context" class="catalog-context"></div>
+          <div id="map-legend" class="map-legend mono" aria-hidden="true">
+            <span>◆ Station</span>
+            <span>■ Weather</span>
+            <span>● Brightest</span>
+            <span class="legend-obs">⌖ You</span>
           </div>
 
           <div id="map-tooltip" class="map-tooltip mono" hidden></div>
@@ -307,6 +348,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=v4"></script>
 </body>
 </html>

@@ -1,12 +1,14 @@
-const CACHE_NAME = 'orbita-shell-v3';
+const BUILD_VERSION = 'v4';
+const CACHE_NAME = `orbita-shell-${BUILD_VERSION}`;
 const APP_ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=v4',
   './manifest.json',
   './assets/icon.svg',
-  './js/app.js',
+  './js/app.js?v=v4',
   './js/map.js',
+  './js/metadata.js',
   './js/orbit.js',
   './js/passes.js',
   './js/sky.js',
@@ -19,7 +21,16 @@ const APP_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.all(
+          APP_ASSETS.map((assetUrl) =>
+            cache.add(new Request(assetUrl, { cache: 'reload' }))
+          )
+        )
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -38,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET') return;
 
-  // Never serve stale cached responses for live CelesTrak orbital feeds
+  // Never intercept or cache live CelesTrak orbital feeds
   if (url.hostname === 'celestrak.org') {
     return;
   }
@@ -50,7 +61,6 @@ self.addEventListener('fetch', (event) => {
       url.pathname.endsWith('/icon.svg');
 
     if (isImmutableVendor) {
-      // Cache-first for heavy vendored libraries & map geometry
       event.respondWith(
         caches.match(event.request).then((cached) => {
           if (cached) return cached;
@@ -66,9 +76,14 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // Network-first with offline cache fallback for app shell (HTML/CSS/JS/fallback JSON)
+    // Network-first with HTTP revalidation (bypasses stale GitHub Pages 10m cache)
+    const netRequest = new Request(event.request.url, {
+      cache: 'no-cache',
+      credentials: 'same-origin',
+    });
+
     event.respondWith(
-      fetch(event.request)
+      fetch(netRequest)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();

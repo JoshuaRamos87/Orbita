@@ -15,6 +15,7 @@ import {
 import { predictPasses, scanVisibleTonight } from './passes.js';
 import { WorldMapRenderer } from './map.js';
 import { PolarSkyRenderer } from './sky.js';
+import { GROUP_INFO, describeSatellite } from './metadata.js';
 import {
   computeMedianEpochStats,
   fetchGroupData,
@@ -41,6 +42,7 @@ const state = {
   selectedSatId: '25544',
   observer: loadObserverLocation(),
   prefs: loadPrefs(),
+  infoPanelOpen: typeof window !== 'undefined' ? window.innerWidth > 960 : true,
 
   // Simulation clock
   simMs: Date.now(),
@@ -246,6 +248,7 @@ async function ensureGroupLoaded(group, { force = false } = {}) {
     meta: result,
   };
   rebuildSatelliteIndex();
+  syncGroupPills();
   updateEpochBadge();
   updateWarningBanner();
   return result.satellites;
@@ -274,12 +277,29 @@ function loadSavedCustomGroup() {
       : null,
   };
   rebuildSatelliteIndex();
+  syncGroupPills();
+}
+
+function updateCatalogContext() {
+  const ctxEl = el('catalog-context');
+  if (!ctxEl) return;
+  const info = GROUP_INFO[state.activeGroup] || GROUP_INFO.stations;
+  const count = getActiveGroupList().length;
+  const countText = count > 0 ? `${count} target${count === 1 ? '' : 's'}` : 'empty';
+  ctxEl.textContent = `${info.fullLabel} (${countText}) — ${info.shortDesc} · Tap any dot for details`;
 }
 
 function syncGroupPills() {
   document.querySelectorAll('[data-group]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.group === state.activeGroup);
+    const grp = btn.dataset.group;
+    btn.classList.toggle('is-active', grp === state.activeGroup);
+    const countSpan = btn.querySelector('.seg-count');
+    if (countSpan) {
+      const len = state.groups[grp]?.satellites?.length || 0;
+      countSpan.textContent = len > 0 ? `·${len}` : '';
+    }
   });
+  updateCatalogContext();
 }
 
 function syncPinChips() {
@@ -288,10 +308,33 @@ function syncPinChips() {
   });
 }
 
+function setInfoPanelOpen(open) {
+  state.infoPanelOpen = Boolean(open);
+  const panel = el('target-info-panel');
+  const pill = el('target-info-pill');
+  const mobBtn = el('mob-telemetry-btn');
+  const mobHint = el('mob-info-hint');
+
+  if (panel) {
+    panel.classList.toggle('is-collapsed', !state.infoPanelOpen);
+    panel.setAttribute('aria-hidden', state.infoPanelOpen ? 'false' : 'true');
+  }
+  if (pill) {
+    pill.hidden = state.infoPanelOpen;
+  }
+  if (mobBtn) {
+    mobBtn.setAttribute('aria-expanded', state.infoPanelOpen ? 'true' : 'false');
+  }
+  if (mobHint) {
+    mobHint.textContent = state.infoPanelOpen ? 'Info ▾' : 'Info ▴';
+  }
+}
+
 async function switchGroup(group) {
   state.activeGroup = group;
   syncGroupPills();
   await ensureGroupLoaded(group);
+  syncGroupPills();
   updateEpochBadge();
   updateWarningBanner();
 
@@ -309,13 +352,17 @@ async function switchGroup(group) {
   }
 }
 
-function selectSatellite(satId) {
+function selectSatellite(satId, { openInfo = false } = {}) {
   if (!state.satellitesById.has(satId)) return;
   state.selectedSatId = satId;
   state.selectedPassId = null;
   state.lastGeoTrackSatId = null;
   syncPinChips();
   el('search-dropdown').hidden = true;
+
+  if (openInfo) {
+    setInfoPanelOpen(true);
+  }
 
   const sat = getSelectedSatellite();
   if (sat && mapRenderer && state.prefs.projection === 'globe') {
@@ -611,10 +658,13 @@ function refreshAllViews(forceGeometry = false) {
       solar: state.terminator,
     });
     if (prop) {
+      const orbitInfo = classifyOrbit(sat);
       propagatedItems.push({
         id: sat.id,
         name: sat.name,
         noradId: sat.noradId,
+        group: sat.group,
+        isGeostationary: orbitInfo.isGeostationary,
         propagated: prop,
       });
       if (isSel) selectedState = prop;
@@ -665,8 +715,30 @@ function refreshAllViews(forceGeometry = false) {
 function updateTelemetryHud(sat, st) {
   if (!sat) return;
   const orbit = classifyOrbit(sat);
+  const desc = describeSatellite(sat, st, orbit);
+
   el('hud-sat-name').textContent = sat.name;
+  el('pill-sat-name').textContent = sat.name;
   el('hud-sat-id').textContent = `#${sat.noradId} · ${orbit.regime}`;
+  el('info-role-badge').textContent = desc.role;
+  el('info-description').textContent = desc.description;
+  el('info-meta').textContent = [
+    desc.operator,
+    desc.launchYear ? `Launched ${desc.launchYear}` : null,
+    desc.orbitSummary,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const periodMin = sat.meanMotion > 0 ? 1440 / sat.meanMotion : 0;
+  el('hud-period').textContent =
+    periodMin > 180
+      ? `${(periodMin / 60).toFixed(1)}h / ${sat.inclination.toFixed(1)}°`
+      : `${Math.round(periodMin)}m / ${sat.inclination.toFixed(1)}°`;
+  el('hud-footprint').textContent = state.footprint
+    ? `${Math.round(state.footprint.radiusKm).toLocaleString()} km`
+    : '--';
+
   el('mob-sat-name').textContent = sat.name;
 
   if (!st) {
@@ -732,49 +804,122 @@ function startLoops() {
   rafId = requestAnimationFrame(stepFrame);
 }
 
-function renderSearchDropdown(query) {
+function renderSearchDropdown(query, { showAllActive = false } = {}) {
   const dd = el('search-dropdown');
   dd.textContent = '';
   const q = query.trim().toLowerCase();
-  if (!q) {
+  if (!q && !showAllActive) {
     dd.hidden = true;
     return;
   }
 
-  const matches = getAllUniqueSatellites()
-    .filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        String(s.noradId).includes(q) ||
-        s.objectId.toLowerCase().includes(q)
-    )
-    .slice(0, 20);
+  const simDate = new Date(state.simMs);
+  const observerGd = makeObserverGd(state.observer.lat, state.observer.lon, state.observer.alt);
+
+  const rawPool = !q
+    ? getActiveGroupList()
+    : getAllUniqueSatellites().filter((s) => {
+        const desc = describeSatellite(s);
+        return (
+          s.name.toLowerCase().includes(q) ||
+          String(s.noradId).includes(q) ||
+          s.objectId.toLowerCase().includes(q) ||
+          desc.role.toLowerCase().includes(q) ||
+          desc.operator.toLowerCase().includes(q)
+        );
+      });
+
+  const enriched = rawPool.map((sat) => {
+    const st = propagateSatellite(sat, simDate, observerGd, {
+      includeRangeRate: false,
+      solar: state.terminator,
+    });
+    const elDeg = st ? st.elevationDeg : -90;
+    const isOverhead = Boolean(st && elDeg >= 0);
+    return {
+      sat,
+      elDeg,
+      isOverhead,
+      desc: describeSatellite(sat, st),
+    };
+  });
+
+  if (!q) {
+    enriched.sort((a, b) => {
+      if (a.isOverhead !== b.isOverhead) return a.isOverhead ? -1 : 1;
+      if (a.isOverhead && b.isOverhead) return b.elDeg - a.elDeg;
+      return a.sat.name.localeCompare(b.sat.name);
+    });
+  }
+
+  const matches = enriched.slice(0, !q ? 100 : 30);
+
+  const head = document.createElement('div');
+  head.className = 'search-group-head';
+  const headLeft = document.createElement('span');
+  const activeMeta = GROUP_INFO[state.activeGroup] || GROUP_INFO.stations;
+  headLeft.textContent = !q
+    ? `${activeMeta.fullLabel} (${rawPool.length})`
+    : `Matches (${rawPool.length})`;
+  const headRight = document.createElement('span');
+  headRight.className = 'mono';
+  headRight.textContent = !q ? 'Overhead first' : 'All loaded';
+  head.appendChild(headLeft);
+  head.appendChild(headRight);
+  dd.appendChild(head);
 
   if (matches.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'search-item';
-    empty.textContent = 'No matching targets in loaded groups.';
+    empty.textContent = !q
+      ? 'No targets in this catalog yet.'
+      : 'No matching targets in loaded catalogs.';
     dd.appendChild(empty);
     dd.hidden = false;
     return;
   }
 
-  for (const sat of matches) {
+  for (const entry of matches) {
+    const { sat, isOverhead, elDeg, desc } = entry;
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'search-item';
     if (sat.id === state.selectedSatId) item.classList.add('is-selected');
 
+    const mainCol = document.createElement('div');
+    mainCol.className = 'search-item-main';
     const nameSpan = document.createElement('span');
+    nameSpan.className = 'search-item-name';
     nameSpan.textContent = sat.name;
+    const roleSpan = document.createElement('span');
+    roleSpan.className = 'search-item-role';
+    roleSpan.textContent = desc.role;
+    mainCol.appendChild(nameSpan);
+    mainCol.appendChild(roleSpan);
 
+    const metaCol = document.createElement('div');
+    metaCol.className = 'search-item-meta';
+    if (isOverhead) {
+      const ov = document.createElement('span');
+      ov.className = 'overhead-tag mono';
+      ov.textContent = `OVERHEAD ${elDeg.toFixed(0)}°`;
+      metaCol.appendChild(ov);
+    }
     const idSpan = document.createElement('span');
     idSpan.className = 'search-item-id mono';
     idSpan.textContent = `#${sat.noradId}`;
+    metaCol.appendChild(idSpan);
 
-    item.appendChild(nameSpan);
-    item.appendChild(idSpan);
-    item.addEventListener('click', () => selectSatellite(sat.id));
+    item.appendChild(mainCol);
+    item.appendChild(metaCol);
+    item.addEventListener('click', () => {
+      if (sat.group && state.groups[sat.group] && sat.group !== state.activeGroup) {
+        state.activeGroup = sat.group;
+        syncGroupPills();
+        updateEpochBadge();
+      }
+      selectSatellite(sat.id, { openInfo: true });
+    });
     dd.appendChild(item);
   }
   dd.hidden = false;
@@ -980,15 +1125,50 @@ function wireEvents() {
     });
   });
 
-  // Search box
+  // Search box & Browse active catalog button
   const searchInput = el('sat-search');
-  searchInput.addEventListener('input', (e) => renderSearchDropdown(e.target.value));
+  searchInput.addEventListener('input', (e) => renderSearchDropdown(e.target.value, { showAllActive: true }));
   searchInput.addEventListener('focus', (e) => {
-    if (e.target.value.trim()) renderSearchDropdown(e.target.value);
+    renderSearchDropdown(e.target.value, { showAllActive: true });
+  });
+  el('browse-group-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = el('search-dropdown');
+    if (!dd.hidden && !searchInput.value.trim()) {
+      dd.hidden = true;
+    } else {
+      renderSearchDropdown(searchInput.value, { showAllActive: true });
+    }
   });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.search-wrap')) {
       el('search-dropdown').hidden = true;
+    }
+  });
+
+  // Target Info Panel / mobile bottom sheet controls
+  el('target-info-close')?.addEventListener('click', () => setInfoPanelOpen(false));
+  el('target-info-pill')?.addEventListener('click', () => setInfoPanelOpen(true));
+  el('mob-telemetry-btn')?.addEventListener('click', () => {
+    if (el('app-shell').dataset.mobileTab !== 'map') {
+      switchMobileTab('map');
+      setInfoPanelOpen(true);
+    } else {
+      setInfoPanelOpen(!state.infoPanelOpen);
+    }
+  });
+  el('info-passes-btn')?.addEventListener('click', () => {
+    if (window.innerWidth <= 960) {
+      switchMobileTab('passes');
+      setInfoPanelOpen(false);
+    } else {
+      el('pass-list')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+  el('info-sky-btn')?.addEventListener('click', () => {
+    if (window.innerWidth <= 960) {
+      switchMobileTab('sky');
+      setInfoPanelOpen(false);
     }
   });
 
@@ -1106,14 +1286,14 @@ function wireEvents() {
   });
 
   // Mobile tabs
+  function switchMobileTab(tab) {
+    el('app-shell').dataset.mobileTab = tab;
+    document.querySelectorAll('[data-tab]').forEach((b) =>
+      b.classList.toggle('is-active', b.dataset.tab === tab)
+    );
+  }
   document.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      el('app-shell').dataset.mobileTab = tab;
-      document.querySelectorAll('[data-tab]').forEach((b) =>
-        b.classList.toggle('is-active', b.dataset.tab === tab)
-      );
-    });
+    btn.addEventListener('click', () => switchMobileTab(btn.dataset.tab));
   });
 
   // Modal close buttons & backdrop click
@@ -1203,11 +1383,34 @@ function registerServiceWorkerIfSupported() {
     location.protocol === 'https:' ||
     location.hostname === 'localhost' ||
     location.hostname === '127.0.0.1';
-  if (isSecure) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
+  if (!isSecure) return;
+
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloading) {
+      reloading = true;
+      window.location.reload();
+    }
+  });
+
+  navigator.serviceWorker
+    .register('./sw.js', { updateViaCache: 'none' })
+    .then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(() => {});
+        }
+      });
+      setInterval(() => {
+        reg.update().catch(() => {});
+      }, 30 * 60_000);
+    })
+    .catch(() => {
       // Non-fatal in offline/private contexts
     });
-  }
 }
 
 async function init() {
@@ -1220,8 +1423,10 @@ async function init() {
     b.classList.toggle('is-active', b.dataset.proj === state.prefs.projection)
   );
 
+  setInfoPanelOpen(state.infoPanelOpen);
   populatePresetCities();
   loadSavedCustomGroup();
+  syncGroupPills();
   wireEvents();
   registerServiceWorkerIfSupported();
 
@@ -1237,7 +1442,7 @@ async function init() {
   // Initialize Canvas renderers
   const tooltip = el('map-tooltip');
   mapRenderer = new WorldMapRenderer(el('world-map'), state.topology, {
-    onSelect: (satId) => selectSatellite(satId),
+    onSelect: (satId) => selectSatellite(satId, { openInfo: true }),
     onHover: (hit, px, py) => {
       if (!hit) {
         tooltip.hidden = true;
@@ -1262,6 +1467,7 @@ async function init() {
     if (first) state.selectedSatId = first.id;
   }
 
+  syncGroupPills();
   syncPinChips();
   updateWarningBanner();
   recomputePasses();

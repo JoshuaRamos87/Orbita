@@ -456,10 +456,32 @@ export class PolarSkyRenderer {
     ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
     const w = ctx.measureText(text).width;
     const h = 12;
-    let lx = align === 'right' ? anchorX - w : align === 'center' ? anchorX - w / 2 : anchorX;
-    let ly = baseline === 'bottom' ? anchorY - h : baseline === 'middle' ? anchorY - h / 2 : anchorY;
-    lx = Math.max(6, Math.min(this.width - w - 6, lx));
-    ly = Math.max(6, Math.min(this.height - h - 6, ly));
+    const lx = Math.max(
+      6,
+      Math.min(
+        this.width - w - 6,
+        align === 'right' ? anchorX - w : align === 'center' ? anchorX - w / 2 : anchorX
+      )
+    );
+    const baseLy = Math.max(
+      6,
+      Math.min(
+        this.height - h - 6,
+        baseline === 'bottom' ? anchorY - h : baseline === 'middle' ? anchorY - h / 2 : anchorY
+      )
+    );
+
+    let ly = baseLy;
+    if (this._overlapsAny({ x: lx, y: baseLy, w, h }, placedBoxes, 2)) {
+      for (const offset of [-14, 14, -26, 26]) {
+        const candY = Math.max(6, Math.min(this.height - h - 6, baseLy + offset));
+        if (!this._overlapsAny({ x: lx, y: candY, w, h }, placedBoxes, 2)) {
+          ly = candY;
+          break;
+        }
+      }
+    }
+
     ctx.fillStyle = color;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
