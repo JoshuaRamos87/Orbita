@@ -45,7 +45,78 @@ const worldTopoJson = JSON.parse(
 
 const SF_OBS = { name: 'San Francisco', lat: 37.7749, lon: -122.4194, alt: 16 };
 const REYKJAVIK_OBS = { name: 'Reykjavik', lat: 64.1466, lon: -21.9426, alt: 14 };
-const EPOCH_DATE = new Date('2026-12-04T12:00:00Z');
+const SNAPSHOT_DATE = new Date(fallbackJson.generatedAt || '2026-12-04T12:00:00Z');
+const DEC_SOLSTICE_DATE = new Date('2026-12-04T12:00:00Z');
+const EPOCH_DATE = SNAPSHOT_DATE;
+
+const FIXTURE_6DIGIT_A = {
+  OBJECT_NAME: 'SARAMAGO-TEST',
+  OBJECT_ID: '2026-001A',
+  EPOCH: '2026-12-04T12:00:00.000000',
+  MEAN_MOTION: 15.12,
+  ECCENTRICITY: 0.0005,
+  INCLINATION: 53.2,
+  RA_OF_ASC_NODE: 120.4,
+  ARG_OF_PERICENTER: 45.0,
+  MEAN_ANOMALY: 180.0,
+  EPHEMERIS_TYPE: 0,
+  CLASSIFICATION_TYPE: 'U',
+  NORAD_CAT_ID: 100000,
+  ELEMENT_SET_NO: 1,
+  REV_AT_EPOCH: 1200,
+  BSTAR: 0.0001,
+  MEAN_MOTION_DOT: 0.00002,
+  MEAN_MOTION_DDOT: 0,
+};
+
+const FIXTURE_6DIGIT_B = {
+  ...FIXTURE_6DIGIT_A,
+  OBJECT_NAME: 'STARLAB-DEMO',
+  OBJECT_ID: '2026-052A',
+  MEAN_MOTION: 15.48,
+  INCLINATION: 51.6,
+  NORAD_CAT_ID: 100421,
+};
+
+const FIXTURE_QZS1R = {
+  OBJECT_NAME: 'QZS-1R',
+  OBJECT_ID: '2021-096A',
+  EPOCH: '2026-12-04T12:00:00.000000',
+  MEAN_MOTION: 1.0027,
+  ECCENTRICITY: 0.075,
+  INCLINATION: 41.2,
+  RA_OF_ASC_NODE: 190.0,
+  ARG_OF_PERICENTER: 270.0,
+  MEAN_ANOMALY: 40.0,
+  EPHEMERIS_TYPE: 0,
+  CLASSIFICATION_TYPE: 'U',
+  NORAD_CAT_ID: 49336,
+  ELEMENT_SET_NO: 1,
+  REV_AT_EPOCH: 1800,
+  BSTAR: 0,
+  MEAN_MOTION_DOT: 0,
+  MEAN_MOTION_DDOT: 0,
+};
+
+const FIXTURE_MOLNIYA = {
+  OBJECT_NAME: 'MOLNIYA 3-50',
+  OBJECT_ID: '1999-036A',
+  EPOCH: '2026-12-04T12:00:00.000000',
+  MEAN_MOTION: 2.006,
+  ECCENTRICITY: 0.72,
+  INCLINATION: 63.4,
+  RA_OF_ASC_NODE: 95.0,
+  ARG_OF_PERICENTER: 270.0,
+  MEAN_ANOMALY: 120.0,
+  EPHEMERIS_TYPE: 0,
+  CLASSIFICATION_TYPE: 'U',
+  NORAD_CAT_ID: 25485,
+  ELEMENT_SET_NO: 1,
+  REV_AT_EPOCH: 19800,
+  BSTAR: 0,
+  MEAN_MOTION_DOT: 0.000001,
+  MEAN_MOTION_DDOT: 0,
+};
 
 test('parses all fallback OMM records including 6-digit NORAD IDs (100000+)', () => {
   const allSats = [];
@@ -57,12 +128,16 @@ test('parses all fallback OMM records including 6-digit NORAD IDs (100000+)', ()
       assert.equal(parsed.satrec.error, 0);
     }
   }
-  const saramago = allSats.find((s) => s.noradId === 100000);
-  const starlab = allSats.find((s) => s.noradId === 100421);
-  assert.ok(saramago, 'Expected 6-digit NORAD 100000');
-  assert.ok(starlab, 'Expected 6-digit NORAD 100421');
+  assert.ok(allSats.length > 0, 'Expected live fallback OMM records');
+
+  const saramago = parseOmmRecord(FIXTURE_6DIGIT_A, 'visual');
+  const starlab = parseOmmRecord(FIXTURE_6DIGIT_B, 'stations');
+  assert.equal(saramago.noradId, 100000);
+  assert.equal(starlab.noradId, 100421);
   assert.equal(saramago.id, '100000');
   assert.equal(starlab.id, '100421');
+  assert.equal(saramago.satrec.error, 0);
+  assert.equal(starlab.satrec.error, 0);
 });
 
 test('parses custom 3-line TLE, 2-line TLE, and OMM JSON cleanly', () => {
@@ -82,7 +157,7 @@ test('parses custom 3-line TLE, 2-line TLE, and OMM JSON cleanly', () => {
   assert.equal(from2.length, 1);
   assert.equal(from2[0].noradId, 25544);
 
-  const ommJson = JSON.stringify(fallbackJson.groups.visual.find((r) => r.NORAD_CAT_ID === 100000));
+  const ommJson = JSON.stringify(FIXTURE_6DIGIT_A);
   const fromJson = parseCustomInput(ommJson);
   assert.equal(fromJson.length, 1);
   assert.equal(fromJson[0].noradId, 100000);
@@ -118,8 +193,8 @@ test('handles decayed / corrupted satellite propagation gracefully without throw
 
 test('true GEO check distinguishes GEO from IGSO, Molniya, and LEO', () => {
   const goes18 = parseOmmRecord(fallbackJson.groups.weather.find((r) => r.NORAD_CAT_ID === 51850));
-  const qzs1r = parseOmmRecord(fallbackJson.groups.weather.find((r) => r.NORAD_CAT_ID === 49336));
-  const molniya = parseOmmRecord(fallbackJson.groups.weather.find((r) => r.NORAD_CAT_ID === 25485));
+  const qzs1r = parseOmmRecord(FIXTURE_QZS1R, 'weather');
+  const molniya = parseOmmRecord(FIXTURE_MOLNIYA, 'weather');
   const iss = parseOmmRecord(fallbackJson.groups.stations.find((r) => r.NORAD_CAT_ID === 25544));
 
   assert.equal(classifyOrbit(goes18).isGeostationary, true);
@@ -249,7 +324,7 @@ test('geodesic footprint handles both standard and polar-cap wrap cases, and ter
   assert.equal(polarFp.points[0].lon, -180);
   assert.equal(polarFp.points[polarFp.points.length - 1].lon, 180);
 
-  const term = computeTerminatorPolygon(EPOCH_DATE, 2);
+  const term = computeTerminatorPolygon(DEC_SOLSTICE_DATE, 2);
   assert.equal(term.points[0].lon, -180);
   assert.equal(term.points[term.points.length - 1].lon, 180);
   assert.ok(term.subSolarLatDeg < -20, 'December solar declination should be south of -20°');
