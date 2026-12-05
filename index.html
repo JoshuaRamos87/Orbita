@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBITA — Live Satellite &amp; Sky Tracker</title>
+  <meta
+    name="description"
+    content="Client-side SGP4/SDP4 orbital tracker with real-time vector world map, solar terminator, sky-view polar radar, and 72-hour visible pass predictions."
+  />
+  <meta name="theme-color" content="#070B14" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell" data-mobile-tab="map">
+    <header class="topbar">
+      <div class="brand-block">
+        <h1 class="brand-title">ORBITA</h1>
+        <span class="brand-sub">Satellite &amp; Sky Tracker</span>
+      </div>
+
+      <div class="topbar-controls">
+        <nav class="segmented" aria-label="Satellite groups">
+          <button type="button" id="group-stations" class="seg-btn is-active" data-group="stations">Stations</button>
+          <button type="button" id="group-visual" class="seg-btn" data-group="visual">Visual</button>
+          <button type="button" id="group-weather" class="seg-btn" data-group="weather">Weather</button>
+          <button type="button" id="group-custom" class="seg-btn" data-group="custom">Custom</button>
+        </nav>
+        <button type="button" id="open-custom-btn" class="mini-btn" title="Import TLE or OMM JSON">+ TLE</button>
+
+        <div class="search-wrap">
+          <label for="sat-search" class="sr-only">Search satellites</label>
+          <input
+            id="sat-search"
+            class="search-input"
+            type="search"
+            placeholder="Search target or NORAD ID..."
+            autocomplete="off"
+          />
+          <div id="search-dropdown" class="search-dropdown" hidden></div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="tonight-btn" class="pill-btn pill-btn-accent">
+          Visible Tonight
+        </button>
+        <button type="button" id="location-btn" class="pill-btn">
+          <span id="location-label" class="mono">San Francisco</span>
+        </button>
+        <span id="epoch-status" class="epoch-badge mono" title="Orbital element freshness">Loading...</span>
+        <button type="button" id="refresh-btn" class="icon-btn" title="Refresh active group (respects 2h CelesTrak floor)">↻</button>
+      </div>
+    </header>
+
+    <div id="warning-banner" class="warning-banner" hidden>
+      <span id="warning-text"></span>
+      <div class="warning-actions">
+        <button type="button" id="warning-action-btn" class="mini-btn" hidden>Set Location</button>
+        <button type="button" id="warning-dismiss-btn" class="mini-btn">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="mobile-bar">
+      <div class="mobile-telemetry mono">
+        <span id="mob-sat-name">ISS (ZARYA)</span>
+        <span id="mob-sat-coords">Alt -- km · El --°</span>
+        <span id="mob-sat-status">--</span>
+      </div>
+      <div class="mobile-tabs" role="tablist">
+        <button type="button" id="mob-tab-map" class="mobile-tab is-active" data-tab="map">Map</button>
+        <button type="button" id="mob-tab-sky" class="mobile-tab" data-tab="sky">Sky Radar</button>
+        <button type="button" id="mob-tab-passes" class="mobile-tab" data-tab="passes">Passes</button>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <section class="map-panel" aria-label="Real-time world map">
+        <div class="map-stage">
+          <canvas id="world-map"></canvas>
+
+          <div class="hud-overlay">
+            <div class="hud-head">
+              <div class="hud-sat-title">
+                <span id="hud-sat-name" class="hud-sat-name">ISS (ZARYA)</span>
+                <span id="hud-sat-id" class="hud-sat-meta mono">#25544 · LEO</span>
+              </div>
+              <button type="button" id="center-sat-btn" class="mini-btn" title="Center globe/map on target">Center</button>
+            </div>
+            <div class="hud-grid mono">
+              <div class="hud-cell">
+                <span class="hud-label">Lat / Lon</span>
+                <span id="hud-latlon" class="hud-val">--</span>
+              </div>
+              <div class="hud-cell">
+                <span class="hud-label">Altitude</span>
+                <span id="hud-alt" class="hud-val">--</span>
+              </div>
+              <div class="hud-cell">
+                <span class="hud-label">Orbital Speed</span>
+                <span id="hud-speed" class="hud-val">--</span>
+              </div>
+              <div class="hud-cell">
+                <span class="hud-label">Az / El</span>
+                <span id="hud-azel" class="hud-val">--</span>
+              </div>
+              <div class="hud-cell">
+                <span class="hud-label">Range / Rate</span>
+                <span id="hud-range" class="hud-val">--</span>
+              </div>
+              <div class="hud-cell">
+                <span class="hud-label">Illumination</span>
+                <span id="hud-illum" class="hud-val">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="map-controls">
+            <div id="quick-pins" class="quick-pins">
+              <button type="button" class="pin-chip" data-pin-norad="25544" data-pin-group="stations">ISS</button>
+              <button type="button" class="pin-chip" data-pin-norad="48274" data-pin-group="stations">Tiangong</button>
+              <button type="button" class="pin-chip" data-pin-norad="20580" data-pin-group="visual">Hubble</button>
+              <button type="button" class="pin-chip" data-pin-norad="43013" data-pin-group="weather">NOAA-20</button>
+              <button type="button" class="pin-chip" data-pin-norad="51850" data-pin-group="weather">GOES-18</button>
+            </div>
+            <div class="segmented" aria-label="Map projection">
+              <button type="button" id="proj-2d" class="seg-btn is-active" data-proj="2d">2D Map</button>
+              <button type="button" id="proj-globe" class="seg-btn" data-proj="globe">3D Globe</button>
+            </div>
+            <div class="zoom-stack">
+              <button type="button" id="zoom-in" class="zoom-btn" title="Zoom in">+</button>
+              <button type="button" id="zoom-out" class="zoom-btn" title="Zoom out">−</button>
+              <button type="button" id="zoom-reset" class="zoom-btn" title="Reset view">Reset</button>
+            </div>
+          </div>
+
+          <div id="map-tooltip" class="map-tooltip mono" hidden></div>
+        </div>
+
+        <div class="timebar">
+          <div class="time-actions">
+            <button type="button" id="time-play" class="mini-btn">Pause</button>
+            <button type="button" id="time-now" class="mini-btn">Live Now</button>
+            <div class="segmented" aria-label="Playback speed">
+              <button type="button" class="seg-btn is-active" data-speed="1">1×</button>
+              <button type="button" class="seg-btn" data-speed="10">10×</button>
+              <button type="button" class="seg-btn" data-speed="60">60×</button>
+              <button type="button" class="seg-btn" data-speed="300">300×</button>
+            </div>
+          </div>
+
+          <div class="scrubber-wrap">
+            <label for="time-scrubber" class="sr-only">Time offset scrubber (±24 hours)</label>
+            <input
+              id="time-scrubber"
+              class="time-slider"
+              type="range"
+              min="-1440"
+              max="1440"
+              step="1"
+              value="0"
+            />
+            <span id="sim-clock" class="sim-clock mono">--</span>
+          </div>
+
+          <button type="button" id="tz-toggle" class="mini-btn mono" title="Toggle Local / UTC time">Local</button>
+        </div>
+      </section>
+
+      <aside class="right-panel" aria-label="Sky radar and overhead pass predictor">
+        <section class="sky-section">
+          <div class="section-header">
+            <h2 class="section-title">Polar Sky Radar</h2>
+            <span id="sky-pass-summary" class="mono" style="font-size: 11px; color: var(--text-muted);">--</span>
+          </div>
+          <div id="next-pass-banner" class="countdown-banner">
+            <span id="next-pass-label" class="countdown-label">Next Visible Pass</span>
+            <span id="next-pass-countdown" class="countdown-value mono">--</span>
+          </div>
+          <div class="sky-canvas-wrap">
+            <canvas id="sky-radar"></canvas>
+          </div>
+          <div class="sky-legend">
+            <span class="legend-item"><span class="dot dot-visible"></span>Visible</span>
+            <span class="legend-item"><span class="dot dot-daylight"></span>Daylight</span>
+            <span class="legend-item"><span class="dot dot-eclipsed"></span>Eclipsed</span>
+            <span class="legend-item"><span class="dot dot-live"></span>Live</span>
+          </div>
+        </section>
+
+        <section class="passes-section">
+          <div class="section-header">
+            <h2 class="section-title">Upcoming Passes (72h)</h2>
+            <div class="pass-filters">
+              <label class="check-label">
+                <input type="checkbox" id="filter-visible" />
+                Visible only
+              </label>
+              <label for="filter-min-el" class="sr-only">Minimum peak elevation</label>
+              <select id="filter-min-el" class="select-mini mono">
+                <option value="0">≥ 0°</option>
+                <option value="10" selected>≥ 10°</option>
+                <option value="20">≥ 20°</option>
+                <option value="30">≥ 30°</option>
+              </select>
+              <button type="button" id="jump-mode-btn" class="mini-btn mono" title="Click pass jumps sim time to AOS or TCA">Jump: AOS</button>
+            </div>
+          </div>
+          <div id="pass-list" class="pass-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Observer Location Modal -->
+  <div id="location-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="location-modal-title">
+      <div class="modal-header">
+        <h3 id="location-modal-title" class="modal-title">Observer Location</h3>
+        <button type="button" class="mini-btn" data-close-modal="location-modal">Close</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <span style="font-size: 12px; color: var(--text-muted);">Use browser GPS or enter coordinates manually.</span>
+          <button type="button" id="gps-btn" class="pill-btn">Use Browser GPS</button>
+        </div>
+
+        <div class="field-grid">
+          <div class="field-group">
+            <label for="loc-lat" class="field-label">Latitude (°)</label>
+            <input id="loc-lat" class="text-input mono" type="number" step="0.0001" min="-90" max="90" />
+          </div>
+          <div class="field-group">
+            <label for="loc-lon" class="field-label">Longitude (°)</label>
+            <input id="loc-lon" class="text-input mono" type="number" step="0.0001" min="-180" max="180" />
+          </div>
+          <div class="field-group">
+            <label for="loc-alt" class="field-label">Elevation (m)</label>
+            <input id="loc-alt" class="text-input mono" type="number" step="1" min="-500" max="9000" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="loc-name" class="field-label">Label</label>
+          <input id="loc-name" class="text-input" type="text" placeholder="e.g., Home Observatory" />
+        </div>
+
+        <div id="loc-error" class="form-error" hidden></div>
+
+        <div>
+          <div class="field-label" style="margin-bottom: 6px;">Preset Cities</div>
+          <div id="preset-cities" class="city-grid"></div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" id="save-loc-btn" class="primary-btn">Save Location</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visible Tonight Modal -->
+  <div id="tonight-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tonight-modal-title">
+      <div class="modal-header">
+        <h3 id="tonight-modal-title" class="modal-title">Visible Passes Tonight (Next 24h)</h3>
+        <button type="button" class="mini-btn" data-close-modal="tonight-modal">Close</button>
+      </div>
+      <div class="modal-body">
+        <div id="tonight-window-info" class="mono" style="font-size: 11px; color: var(--text-muted);"></div>
+        <div id="tonight-list" class="tonight-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom TLE / OMM Import Modal -->
+  <div id="custom-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-modal-title">
+      <div class="modal-header">
+        <h3 id="custom-modal-title" class="modal-title">Custom Target Import (TLE or OMM JSON)</h3>
+        <button type="button" class="mini-btn" data-close-modal="custom-modal">Close</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin: 0; font-size: 12px; color: var(--text-muted);">
+          Paste a 2-line/3-line TLE block or a CCSDS OMM JSON object/array (supports 6-digit NORAD IDs 100000+).
+        </p>
+        <label for="custom-input" class="sr-only">Paste TLE or OMM JSON</label>
+        <textarea
+          id="custom-input"
+          class="textarea-input mono"
+          placeholder="ISS (ZARYA)&#10;1 25544U 98067A   ...&#10;2 25544  51.6416 ..."
+        ></textarea>
+        <div id="custom-error" class="form-error" hidden></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" id="import-custom-btn" class="primary-btn">Add Target(s)</button>
+        </div>
+        <div id="custom-saved-list" class="tonight-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

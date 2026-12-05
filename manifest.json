@@ -1,0 +1,18 @@
+{
+  "name": "ORBITA — Live Satellite & Sky Tracker",
+  "short_name": "ORBITA",
+  "description": "Client-side SGP4/SDP4 orbital tracker, live vector world map, and interactive polar sky radar for visible overhead passes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
