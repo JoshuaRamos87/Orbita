@@ -1566,6 +1566,11 @@ button {
   flex-wrap: wrap;
 }
 
+.tz-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 @media (max-width: 760px) {
   .pass-badges {
     flex-wrap: wrap;
@@ -1576,6 +1581,11 @@ button {
     flex-direction: column;
     align-items: flex-start;
     gap: 3px;
+  }
+
+  .scrubber-wrap {
+    min-width: 0;
+    gap: 6px;
   }
 }
 

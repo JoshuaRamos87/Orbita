@@ -20,7 +20,20 @@ import {
 } from '../js/orbit.js';
 import { computeDarkWindows, predictPasses, scanVisibleTonight } from '../js/passes.js';
 import { GROUP_INFO, describeSatellite, getStandardMagnitude, parseLaunchYear } from '../js/metadata.js';
-import { loadPrefs, savePrefs, searchPlaces } from '../js/storage.js';
+import {
+  OFFLINE_CITIES,
+  PRESET_CITIES,
+  estimateTimeZoneFromLon,
+  formatTimeInZone,
+  getTimeZoneAbbr,
+  isValidTimeZone,
+  loadObserverLocation,
+  loadPrefs,
+  resolveTimeZoneForCoords,
+  saveObserverLocation,
+  savePrefs,
+  searchPlaces,
+} from '../js/storage.js';
 import { decodeWorldTopology } from '../js/topo.js';
 
 const fallbackJson = JSON.parse(
@@ -437,5 +450,99 @@ test('searchPlaces supports offline gazetteer fallback for global cities and pre
   assert.equal(migrated.tonightNakedEyeOnly, true);
   delete globalThis.localStorage;
 });
+
+test('validates preset/offline city timezones, longitude estimation, h23 formatting, and preference migration', async () => {
+  for (const city of PRESET_CITIES) {
+    assert.ok(isValidTimeZone(city.timezone), `Invalid timezone on preset ${city.name}: ${city.timezone}`);
+  }
+  for (const city of OFFLINE_CITIES) {
+    assert.ok(isValidTimeZone(city.timezone), `Invalid timezone on offline city ${city.name}: ${city.timezone}`);
+  }
+
+  assert.equal(estimateTimeZoneFromLon(0), 'UTC');
+  assert.equal(estimateTimeZoneFromLon(-58.4), 'Etc/GMT+4');
+  assert.equal(estimateTimeZoneFromLon(139.65), 'Etc/GMT-9');
+
+  // Midnight test: must render 00:05:30, never 24:05:30
+  const midnightUtcMs = Date.parse('2026-12-06T00:05:30Z');
+  assert.equal(
+    formatTimeInZone(midnightUtcMs, 'UTC', { withDate: true, withSeconds: true, withTz: true }),
+    'Dec 6, 00:05:30 UTC'
+  );
+  assert.equal(
+    formatTimeInZone(midnightUtcMs, 'America/Argentina/Cordoba', { withDate: true, withTz: true }),
+    'Dec 5, 21:05 GMT-3'
+  );
+  assert.equal(
+    formatTimeInZone(midnightUtcMs, 'America/New_York', { withDate: true, withTz: true }),
+    'Dec 5, 19:05 EST'
+  );
+  assert.equal(getTimeZoneAbbr('America/Argentina/Cordoba', midnightUtcMs), 'GMT-3');
+
+  // resolveTimeZoneForCoords online mock + offline fallback
+  const onlineTz = await resolveTimeZoneForCoords(-32.1632, -58.4008, {
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ timezone: 'America/Argentina/Cordoba' }),
+    }),
+  });
+  assert.deepEqual(onlineTz, { timezone: 'America/Argentina/Cordoba', source: 'online' });
+
+  const offlineTz = await resolveTimeZoneForCoords(-32.1632, -58.4008, {
+    fetchImpl: async () => {
+      throw new Error('offline');
+    },
+  });
+  assert.deepEqual(offlineTz, { timezone: null, source: 'fallback' });
+
+  // searchPlaces preserves IANA timezone from Open-Meteo geocoding results
+  const villaSearch = await searchPlaces('Villa Elisa', {
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        results: [
+          {
+            name: 'Villa Elisa',
+            admin1: 'Entre Rios',
+            country: 'Argentina',
+            country_code: 'AR',
+            latitude: -32.1632,
+            longitude: -58.40082,
+            elevation: 28,
+            timezone: 'America/Argentina/Cordoba',
+          },
+        ],
+      }),
+    }),
+  });
+  assert.equal(villaSearch.results[0].timezone, 'America/Argentina/Cordoba');
+
+  // saveObserverLocation / loadObserverLocation preserve timezone & loadPrefs migrates useUtc
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+
+  assert.equal(loadPrefs().timeZoneMode, 'site');
+  store.set('orbita_prefs_v1', JSON.stringify({ useUtc: true }));
+  assert.equal(loadPrefs().timeZoneMode, 'utc');
+  store.set('orbita_prefs_v1', JSON.stringify({ timeZoneMode: 'device', useUtc: true }));
+  assert.equal(loadPrefs().timeZoneMode, 'device');
+
+  const saved = saveObserverLocation({
+    name: 'Villa Elisa, AR',
+    lat: -32.1632,
+    lon: -58.4008,
+    alt: 28,
+    timezone: 'America/Argentina/Cordoba',
+    source: 'manual',
+    isDefault: false,
+  });
+  assert.equal(saved.timezone, 'America/Argentina/Cordoba');
+  assert.equal(loadObserverLocation().timezone, 'America/Argentina/Cordoba');
+  delete globalThis.localStorage;
+});
+
 
 

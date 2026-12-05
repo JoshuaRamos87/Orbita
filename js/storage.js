@@ -18,70 +18,80 @@ const KEYS = {
 };
 
 export const PRESET_CITIES = [
-  { name: 'San Francisco, US', lat: 37.7749, lon: -122.4194, alt: 16 },
-  { name: 'New York, US', lat: 40.7128, lon: -74.006, alt: 10 },
-  { name: 'London, UK', lat: 51.5074, lon: -0.1278, alt: 11 },
-  { name: 'Tokyo, JP', lat: 35.6762, lon: 139.6503, alt: 40 },
-  { name: 'Sydney, AU', lat: -33.8688, lon: 151.2093, alt: 19 },
-  { name: 'Reykjavik, IS', lat: 64.1466, lon: -21.9426, alt: 14 },
-  { name: 'Cape Town, ZA', lat: -33.9249, lon: 18.4241, alt: 25 },
-  { name: 'São Paulo, BR', lat: -23.5505, lon: -46.6333, alt: 760 },
+  { name: 'San Francisco, US', lat: 37.7749, lon: -122.4194, alt: 16, timezone: 'America/Los_Angeles' },
+  { name: 'New York, US', lat: 40.7128, lon: -74.006, alt: 10, timezone: 'America/New_York' },
+  { name: 'London, UK', lat: 51.5074, lon: -0.1278, alt: 11, timezone: 'Europe/London' },
+  { name: 'Tokyo, JP', lat: 35.6762, lon: 139.6503, alt: 40, timezone: 'Asia/Tokyo' },
+  { name: 'Sydney, AU', lat: -33.8688, lon: 151.2093, alt: 19, timezone: 'Australia/Sydney' },
+  { name: 'Reykjavik, IS', lat: 64.1466, lon: -21.9426, alt: 14, timezone: 'Atlantic/Reykjavik' },
+  { name: 'Cape Town, ZA', lat: -33.9249, lon: 18.4241, alt: 25, timezone: 'Africa/Johannesburg' },
+  { name: 'São Paulo, BR', lat: -23.5505, lon: -46.6333, alt: 760, timezone: 'America/Sao_Paulo' },
 ];
 
 export const OFFLINE_CITIES = [
-  { name: 'San Francisco', admin1: 'California', country: 'United States', countryCode: 'US', lat: 37.7749, lon: -122.4194, alt: 16 },
-  { name: 'New York', admin1: 'New York', country: 'United States', countryCode: 'US', lat: 40.7128, lon: -74.006, alt: 10 },
-  { name: 'Los Angeles', admin1: 'California', country: 'United States', countryCode: 'US', lat: 34.0522, lon: -118.2437, alt: 89 },
-  { name: 'Chicago', admin1: 'Illinois', country: 'United States', countryCode: 'US', lat: 41.8781, lon: -87.6298, alt: 181 },
-  { name: 'Houston', admin1: 'Texas', country: 'United States', countryCode: 'US', lat: 29.7604, lon: -95.3698, alt: 15 },
-  { name: 'Austin', admin1: 'Texas', country: 'United States', countryCode: 'US', lat: 30.2672, lon: -97.7431, alt: 149 },
-  { name: 'Seattle', admin1: 'Washington', country: 'United States', countryCode: 'US', lat: 47.6062, lon: -122.3321, alt: 56 },
-  { name: 'Denver', admin1: 'Colorado', country: 'United States', countryCode: 'US', lat: 39.7392, lon: -104.9903, alt: 1609 },
-  { name: 'Miami', admin1: 'Florida', country: 'United States', countryCode: 'US', lat: 25.7617, lon: -80.1918, alt: 2 },
-  { name: 'Honolulu', admin1: 'Hawaii', country: 'United States', countryCode: 'US', lat: 21.3069, lon: -157.8583, alt: 6 },
-  { name: 'Anchorage', admin1: 'Alaska', country: 'United States', countryCode: 'US', lat: 61.2181, lon: -149.9003, alt: 31 },
-  { name: 'Toronto', admin1: 'Ontario', country: 'Canada', countryCode: 'CA', lat: 43.6532, lon: -79.3832, alt: 76 },
-  { name: 'Vancouver', admin1: 'British Columbia', country: 'Canada', countryCode: 'CA', lat: 49.2827, lon: -123.1207, alt: 70 },
-  { name: 'Mexico City', admin1: 'CDMX', country: 'Mexico', countryCode: 'MX', lat: 19.4326, lon: -99.1332, alt: 2240 },
-  { name: 'Bogotá', admin1: 'Bogotá', country: 'Colombia', countryCode: 'CO', lat: 4.711, lon: -74.0721, alt: 2640 },
-  { name: 'Lima', admin1: 'Lima', country: 'Peru', countryCode: 'PE', lat: -12.0464, lon: -77.0428, alt: 154 },
-  { name: 'Santiago', admin1: 'Santiago', country: 'Chile', countryCode: 'CL', lat: -33.4489, lon: -70.6693, alt: 570 },
-  { name: 'São Paulo', admin1: 'São Paulo', country: 'Brazil', countryCode: 'BR', lat: -23.5505, lon: -46.6333, alt: 760 },
-  { name: 'Buenos Aires', admin1: 'Buenos Aires', country: 'Argentina', countryCode: 'AR', lat: -34.6037, lon: -58.3816, alt: 25 },
-  { name: 'London', admin1: 'England', country: 'United Kingdom', countryCode: 'UK', lat: 51.5074, lon: -0.1278, alt: 11 },
-  { name: 'Paris', admin1: 'Île-de-France', country: 'France', countryCode: 'FR', lat: 48.8566, lon: 2.3522, alt: 35 },
-  { name: 'Madrid', admin1: 'Madrid', country: 'Spain', countryCode: 'ES', lat: 40.4168, lon: -3.7038, alt: 650 },
-  { name: 'Berlin', admin1: 'Berlin', country: 'Germany', countryCode: 'DE', lat: 52.52, lon: 13.405, alt: 34 },
-  { name: 'Rome', admin1: 'Lazio', country: 'Italy', countryCode: 'IT', lat: 41.9028, lon: 12.4964, alt: 21 },
-  { name: 'Zurich', admin1: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lon: 8.5417, alt: 408 },
-  { name: 'Reykjavik', admin1: 'Capital Region', country: 'Iceland', countryCode: 'IS', lat: 64.1466, lon: -21.9426, alt: 14 },
-  { name: 'Oslo', admin1: 'Oslo', country: 'Norway', countryCode: 'NO', lat: 59.9139, lon: 10.7522, alt: 23 },
-  { name: 'Stockholm', admin1: 'Stockholm', country: 'Sweden', countryCode: 'SE', lat: 59.3293, lon: 18.0686, alt: 28 },
-  { name: 'Athens', admin1: 'Attica', country: 'Greece', countryCode: 'GR', lat: 37.9838, lon: 23.7275, alt: 70 },
-  { name: 'Istanbul', admin1: 'Istanbul', country: 'Türkiye', countryCode: 'TR', lat: 41.0082, lon: 28.9784, alt: 39 },
-  { name: 'Cairo', admin1: 'Cairo', country: 'Egypt', countryCode: 'EG', lat: 30.0444, lon: 31.2357, alt: 23 },
-  { name: 'Nairobi', admin1: 'Nairobi', country: 'Kenya', countryCode: 'KE', lat: -1.2921, lon: 36.8219, alt: 1795 },
-  { name: 'Cape Town', admin1: 'Western Cape', country: 'South Africa', countryCode: 'ZA', lat: -33.9249, lon: 18.4241, alt: 25 },
-  { name: 'Dubai', admin1: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', lat: 25.2048, lon: 55.2708, alt: 5 },
-  { name: 'Riyadh', admin1: 'Riyadh', country: 'Saudi Arabia', countryCode: 'SA', lat: 24.7136, lon: 46.6753, alt: 612 },
-  { name: 'Mumbai', admin1: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 19.076, lon: 72.8777, alt: 14 },
-  { name: 'New Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6139, lon: 77.209, alt: 216 },
-  { name: 'Bengaluru', admin1: 'Karnataka', country: 'India', countryCode: 'IN', lat: 12.9716, lon: 77.5946, alt: 920 },
-  { name: 'Bangkok', admin1: 'Bangkok', country: 'Thailand', countryCode: 'TH', lat: 13.7563, lon: 100.5018, alt: 2 },
-  { name: 'Singapore', admin1: 'Singapore', country: 'Singapore', countryCode: 'SG', lat: 1.3521, lon: 103.8198, alt: 15 },
-  { name: 'Jakarta', admin1: 'Jakarta', country: 'Indonesia', countryCode: 'ID', lat: -6.2088, lon: 106.8456, alt: 8 },
-  { name: 'Manila', admin1: 'Metro Manila', country: 'Philippines', countryCode: 'PH', lat: 14.5995, lon: 120.9842, alt: 16 },
-  { name: 'Beijing', admin1: 'Beijing', country: 'China', countryCode: 'CN', lat: 39.9042, lon: 116.4074, alt: 43 },
-  { name: 'Shanghai', admin1: 'Shanghai', country: 'China', countryCode: 'CN', lat: 31.2304, lon: 121.4737, alt: 4 },
-  { name: 'Hong Kong', admin1: 'Hong Kong', country: 'Hong Kong', countryCode: 'HK', lat: 22.3193, lon: 114.1694, alt: 32 },
-  { name: 'Taipei', admin1: 'Taipei', country: 'Taiwan', countryCode: 'TW', lat: 25.033, lon: 121.5654, alt: 10 },
-  { name: 'Seoul', admin1: 'Seoul', country: 'South Korea', countryCode: 'KR', lat: 37.5665, lon: 126.978, alt: 38 },
-  { name: 'Tokyo', admin1: 'Tokyo', country: 'Japan', countryCode: 'JP', lat: 35.6762, lon: 139.6503, alt: 40 },
-  { name: 'Osaka', admin1: 'Osaka', country: 'Japan', countryCode: 'JP', lat: 34.6937, lon: 135.5023, alt: 20 },
-  { name: 'Sydney', admin1: 'New South Wales', country: 'Australia', countryCode: 'AU', lat: -33.8688, lon: 151.2093, alt: 19 },
-  { name: 'Melbourne', admin1: 'Victoria', country: 'Australia', countryCode: 'AU', lat: -37.8136, lon: 144.9631, alt: 31 },
-  { name: 'Auckland', admin1: 'Auckland', country: 'New Zealand', countryCode: 'NZ', lat: -36.8485, lon: 174.7633, alt: 26 },
+  { name: 'San Francisco', admin1: 'California', country: 'United States', countryCode: 'US', lat: 37.7749, lon: -122.4194, alt: 16, timezone: 'America/Los_Angeles' },
+  { name: 'New York', admin1: 'New York', country: 'United States', countryCode: 'US', lat: 40.7128, lon: -74.006, alt: 10, timezone: 'America/New_York' },
+  { name: 'Los Angeles', admin1: 'California', country: 'United States', countryCode: 'US', lat: 34.0522, lon: -118.2437, alt: 89, timezone: 'America/Los_Angeles' },
+  { name: 'Chicago', admin1: 'Illinois', country: 'United States', countryCode: 'US', lat: 41.8781, lon: -87.6298, alt: 181, timezone: 'America/Chicago' },
+  { name: 'Houston', admin1: 'Texas', country: 'United States', countryCode: 'US', lat: 29.7604, lon: -95.3698, alt: 15, timezone: 'America/Chicago' },
+  { name: 'Austin', admin1: 'Texas', country: 'United States', countryCode: 'US', lat: 30.2672, lon: -97.7431, alt: 149, timezone: 'America/Chicago' },
+  { name: 'Seattle', admin1: 'Washington', country: 'United States', countryCode: 'US', lat: 47.6062, lon: -122.3321, alt: 56, timezone: 'America/Los_Angeles' },
+  { name: 'Denver', admin1: 'Colorado', country: 'United States', countryCode: 'US', lat: 39.7392, lon: -104.9903, alt: 1609, timezone: 'America/Denver' },
+  { name: 'Miami', admin1: 'Florida', country: 'United States', countryCode: 'US', lat: 25.7617, lon: -80.1918, alt: 2, timezone: 'America/New_York' },
+  { name: 'Honolulu', admin1: 'Hawaii', country: 'United States', countryCode: 'US', lat: 21.3069, lon: -157.8583, alt: 6, timezone: 'Pacific/Honolulu' },
+  { name: 'Anchorage', admin1: 'Alaska', country: 'United States', countryCode: 'US', lat: 61.2181, lon: -149.9003, alt: 31, timezone: 'America/Anchorage' },
+  { name: 'Toronto', admin1: 'Ontario', country: 'Canada', countryCode: 'CA', lat: 43.6532, lon: -79.3832, alt: 76, timezone: 'America/Toronto' },
+  { name: 'Vancouver', admin1: 'British Columbia', country: 'Canada', countryCode: 'CA', lat: 49.2827, lon: -123.1207, alt: 70, timezone: 'America/Vancouver' },
+  { name: 'Mexico City', admin1: 'CDMX', country: 'Mexico', countryCode: 'MX', lat: 19.4326, lon: -99.1332, alt: 2240, timezone: 'America/Mexico_City' },
+  { name: 'Bogotá', admin1: 'Bogotá', country: 'Colombia', countryCode: 'CO', lat: 4.711, lon: -74.0721, alt: 2640, timezone: 'America/Bogota' },
+  { name: 'Lima', admin1: 'Lima', country: 'Peru', countryCode: 'PE', lat: -12.0464, lon: -77.0428, alt: 154, timezone: 'America/Lima' },
+  { name: 'Santiago', admin1: 'Santiago', country: 'Chile', countryCode: 'CL', lat: -33.4489, lon: -70.6693, alt: 570, timezone: 'America/Santiago' },
+  { name: 'São Paulo', admin1: 'São Paulo', country: 'Brazil', countryCode: 'BR', lat: -23.5505, lon: -46.6333, alt: 760, timezone: 'America/Sao_Paulo' },
+  { name: 'Buenos Aires', admin1: 'Buenos Aires', country: 'Argentina', countryCode: 'AR', lat: -34.6037, lon: -58.3816, alt: 25, timezone: 'America/Argentina/Buenos_Aires' },
+  { name: 'London', admin1: 'England', country: 'United Kingdom', countryCode: 'UK', lat: 51.5074, lon: -0.1278, alt: 11, timezone: 'Europe/London' },
+  { name: 'Paris', admin1: 'Île-de-France', country: 'France', countryCode: 'FR', lat: 48.8566, lon: 2.3522, alt: 35, timezone: 'Europe/Paris' },
+  { name: 'Madrid', admin1: 'Madrid', country: 'Spain', countryCode: 'ES', lat: 40.4168, lon: -3.7038, alt: 650, timezone: 'Europe/Madrid' },
+  { name: 'Berlin', admin1: 'Berlin', country: 'Germany', countryCode: 'DE', lat: 52.52, lon: 13.405, alt: 34, timezone: 'Europe/Berlin' },
+  { name: 'Rome', admin1: 'Lazio', country: 'Italy', countryCode: 'IT', lat: 41.9028, lon: 12.4964, alt: 21, timezone: 'Europe/Rome' },
+  { name: 'Zurich', admin1: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lon: 8.5417, alt: 408, timezone: 'Europe/Zurich' },
+  { name: 'Reykjavik', admin1: 'Capital Region', country: 'Iceland', countryCode: 'IS', lat: 64.1466, lon: -21.9426, alt: 14, timezone: 'Atlantic/Reykjavik' },
+  { name: 'Oslo', admin1: 'Oslo', country: 'Norway', countryCode: 'NO', lat: 59.9139, lon: 10.7522, alt: 23, timezone: 'Europe/Oslo' },
+  { name: 'Stockholm', admin1: 'Stockholm', country: 'Sweden', countryCode: 'SE', lat: 59.3293, lon: 18.0686, alt: 28, timezone: 'Europe/Stockholm' },
+  { name: 'Athens', admin1: 'Attica', country: 'Greece', countryCode: 'GR', lat: 37.9838, lon: 23.7275, alt: 70, timezone: 'Europe/Athens' },
+  { name: 'Istanbul', admin1: 'Istanbul', country: 'Türkiye', countryCode: 'TR', lat: 41.0082, lon: 28.9784, alt: 39, timezone: 'Europe/Istanbul' },
+  { name: 'Cairo', admin1: 'Cairo', country: 'Egypt', countryCode: 'EG', lat: 30.0444, lon: 31.2357, alt: 23, timezone: 'Africa/Cairo' },
+  { name: 'Nairobi', admin1: 'Nairobi', country: 'Kenya', countryCode: 'KE', lat: -1.2921, lon: 36.8219, alt: 1795, timezone: 'Africa/Nairobi' },
+  { name: 'Cape Town', admin1: 'Western Cape', country: 'South Africa', countryCode: 'ZA', lat: -33.9249, lon: 18.4241, alt: 25, timezone: 'Africa/Johannesburg' },
+  { name: 'Dubai', admin1: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', lat: 25.2048, lon: 55.2708, alt: 5, timezone: 'Asia/Dubai' },
+  { name: 'Riyadh', admin1: 'Riyadh', country: 'Saudi Arabia', countryCode: 'SA', lat: 24.7136, lon: 46.6753, alt: 612, timezone: 'Asia/Riyadh' },
+  { name: 'Mumbai', admin1: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 19.076, lon: 72.8777, alt: 14, timezone: 'Asia/Kolkata' },
+  { name: 'New Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6139, lon: 77.209, alt: 216, timezone: 'Asia/Kolkata' },
+  { name: 'Bengaluru', admin1: 'Karnataka', country: 'India', countryCode: 'IN', lat: 12.9716, lon: 77.5946, alt: 920, timezone: 'Asia/Kolkata' },
+  { name: 'Bangkok', admin1: 'Bangkok', country: 'Thailand', countryCode: 'TH', lat: 13.7563, lon: 100.5018, alt: 2, timezone: 'Asia/Bangkok' },
+  { name: 'Singapore', admin1: 'Singapore', country: 'Singapore', countryCode: 'SG', lat: 1.3521, lon: 103.8198, alt: 15, timezone: 'Asia/Singapore' },
+  { name: 'Jakarta', admin1: 'Jakarta', country: 'Indonesia', countryCode: 'ID', lat: -6.2088, lon: 106.8456, alt: 8, timezone: 'Asia/Jakarta' },
+  { name: 'Manila', admin1: 'Metro Manila', country: 'Philippines', countryCode: 'PH', lat: 14.5995, lon: 120.9842, alt: 16, timezone: 'Asia/Manila' },
+  { name: 'Beijing', admin1: 'Beijing', country: 'China', countryCode: 'CN', lat: 39.9042, lon: 116.4074, alt: 43, timezone: 'Asia/Shanghai' },
+  { name: 'Shanghai', admin1: 'Shanghai', country: 'China', countryCode: 'CN', lat: 31.2304, lon: 121.4737, alt: 4, timezone: 'Asia/Shanghai' },
+  { name: 'Hong Kong', admin1: 'Hong Kong', country: 'Hong Kong', countryCode: 'HK', lat: 22.3193, lon: 114.1694, alt: 32, timezone: 'Asia/Hong_Kong' },
+  { name: 'Taipei', admin1: 'Taipei', country: 'Taiwan', countryCode: 'TW', lat: 25.033, lon: 121.5654, alt: 10, timezone: 'Asia/Taipei' },
+  { name: 'Seoul', admin1: 'Seoul', country: 'South Korea', countryCode: 'KR', lat: 37.5665, lon: 126.978, alt: 38, timezone: 'Asia/Seoul' },
+  { name: 'Tokyo', admin1: 'Tokyo', country: 'Japan', countryCode: 'JP', lat: 35.6762, lon: 139.6503, alt: 40, timezone: 'Asia/Tokyo' },
+  { name: 'Osaka', admin1: 'Osaka', country: 'Japan', countryCode: 'JP', lat: 34.6937, lon: 135.5023, alt: 20, timezone: 'Asia/Tokyo' },
+  { name: 'Sydney', admin1: 'New South Wales', country: 'Australia', countryCode: 'AU', lat: -33.8688, lon: 151.2093, alt: 19, timezone: 'Australia/Sydney' },
+  { name: 'Melbourne', admin1: 'Victoria', country: 'Australia', countryCode: 'AU', lat: -37.8136, lon: 144.9631, alt: 31, timezone: 'Australia/Melbourne' },
+  { name: 'Auckland', admin1: 'Auckland', country: 'New Zealand', countryCode: 'NZ', lat: -36.8485, lon: 174.7633, alt: 26, timezone: 'Pacific/Auckland' },
 ];
+
+export function isValidTimeZone(tz) {
+  if (typeof tz !== 'string' || !tz.trim()) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz.trim() });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function normalizePlaceRecord(item) {
   const name = String(item.name || '').trim();
@@ -102,6 +112,7 @@ function normalizePlaceRecord(item) {
     alt: Number.isFinite(item.elevation ?? item.alt)
       ? Math.round(Number(item.elevation ?? item.alt))
       : 0,
+    timezone: isValidTimeZone(item.timezone) ? item.timezone.trim() : null,
   };
 }
 
@@ -166,9 +177,99 @@ export const DEFAULT_LOCATION = {
   lat: 37.7749,
   lon: -122.4194,
   alt: 16,
+  timezone: 'America/Los_Angeles',
   source: 'default',
   isDefault: true,
 };
+
+const _dtfCache = new Map();
+
+export function getDeviceTimeZone() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return isValidTimeZone(tz) ? tz : 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+export function estimateTimeZoneFromLon(lon) {
+  const num = Number(lon);
+  if (!Number.isFinite(num)) return 'UTC';
+  const offsetHours = Math.max(-12, Math.min(12, Math.round(num / 15)));
+  if (offsetHours === 0) return 'UTC';
+  return offsetHours > 0 ? `Etc/GMT-${offsetHours}` : `Etc/GMT+${Math.abs(offsetHours)}`;
+}
+
+export async function resolveTimeZoneForCoords(lat, lon, options = {}) {
+  const { timeoutMs = 5000, fetchImpl = typeof fetch === 'function' ? fetch : null } = options;
+  if (!fetchImpl || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) {
+    return { timezone: null, source: 'fallback' };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(
+      lat
+    )}&longitude=${encodeURIComponent(lon)}&timezone=auto&forecast_days=1`;
+    const res = await fetchImpl(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    if (isValidTimeZone(json?.timezone)) {
+      return { timezone: json.timezone.trim(), source: 'online' };
+    }
+  } catch {
+    clearTimeout(timer);
+  }
+  return { timezone: null, source: 'fallback' };
+}
+
+function getCachedFormatter(timeZone) {
+  const safeTz = isValidTimeZone(timeZone) ? timeZone.trim() : 'UTC';
+  let fmt = _dtfCache.get(safeTz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: safeTz,
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+      timeZoneName: 'short',
+    });
+    _dtfCache.set(safeTz, fmt);
+  }
+  return { fmt, safeTz };
+}
+
+function getDateTimePartsMap(ms, timeZone) {
+  const { fmt, safeTz } = getCachedFormatter(timeZone);
+  const parts = fmt.formatToParts(new Date(ms));
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  return { map, safeTz };
+}
+
+export function getTimeZoneAbbr(timeZone, ms = Date.now()) {
+  if (!Number.isFinite(ms)) return 'UTC';
+  const { map, safeTz } = getDateTimePartsMap(ms, timeZone);
+  return safeTz === 'UTC' ? 'UTC' : map.timeZoneName || 'UTC';
+}
+
+export function formatTimeInZone(ms, timeZone = 'UTC', options = {}) {
+  if (!Number.isFinite(ms)) return '--';
+  const { withDate = false, withSeconds = false, withTz = false, tzLabel = null } = options;
+  const { map, safeTz } = getDateTimePartsMap(ms, timeZone);
+  const hhmm = `${map.hour}:${map.minute}`;
+  const timePart = withSeconds ? `${hhmm}:${map.second}` : hhmm;
+  const base = withDate ? `${map.month} ${map.day}, ${timePart}` : timePart;
+  const tzText = tzLabel || (safeTz === 'UTC' ? 'UTC' : map.timeZoneName || '');
+  return withTz && tzText ? `${base} ${tzText}` : base;
+}
 
 function safeGet(key) {
   try {
@@ -204,13 +305,19 @@ export function loadObserverLocation() {
   try {
     const parsed = JSON.parse(raw);
     if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lon)) {
+      const isDefault = Boolean(parsed.isDefault);
       return {
         name: String(parsed.name || 'Custom Location'),
         lat: Number(parsed.lat),
         lon: Number(parsed.lon),
         alt: Number.isFinite(parsed.alt) ? Number(parsed.alt) : 0,
+        timezone: isValidTimeZone(parsed.timezone)
+          ? parsed.timezone.trim()
+          : isDefault
+          ? DEFAULT_LOCATION.timezone
+          : null,
         source: String(parsed.source || 'manual'),
-        isDefault: Boolean(parsed.isDefault),
+        isDefault,
       };
     }
   } catch {
@@ -225,6 +332,7 @@ export function saveObserverLocation(loc) {
     lat: Math.max(-90, Math.min(90, Number(loc.lat))),
     lon: Math.max(-180, Math.min(180, Number(loc.lon))),
     alt: Math.max(-500, Math.min(9000, Number(loc.alt) || 0)),
+    timezone: isValidTimeZone(loc.timezone) ? loc.timezone.trim() : null,
     source: String(loc.source || 'manual'),
     isDefault: Boolean(loc.isDefault),
   };
@@ -238,7 +346,7 @@ export function loadPrefs() {
     projection: '2d',
     visibilityFilter: 'all',
     minElevationDeg: 10,
-    useUtc: false,
+    timeZoneMode: 'site',
     tonightNakedEyeOnly: true,
   };
   if (!raw) return defaults;
@@ -250,11 +358,17 @@ export function loadPrefs() {
     } else if (p.visibleOnly === true) {
       visibilityFilter = 'visible';
     }
+    let timeZoneMode = 'site';
+    if (p.timeZoneMode === 'site' || p.timeZoneMode === 'device' || p.timeZoneMode === 'utc') {
+      timeZoneMode = p.timeZoneMode;
+    } else if (p.useUtc === true) {
+      timeZoneMode = 'utc';
+    }
     return {
       projection: p.projection === 'globe' ? 'globe' : '2d',
       visibilityFilter,
       minElevationDeg: Number.isFinite(p.minElevationDeg) ? Number(p.minElevationDeg) : 10,
-      useUtc: Boolean(p.useUtc),
+      timeZoneMode,
       tonightNakedEyeOnly: p.tonightNakedEyeOnly !== undefined ? Boolean(p.tonightNakedEyeOnly) : true,
     };
   } catch {

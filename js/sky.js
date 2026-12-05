@@ -34,10 +34,12 @@ export class PolarSkyRenderer {
     this.state = {
       pass: null,
       liveLook: null,
-      useUtc: false,
+      timeZone: 'UTC',
+      tzAbbr: 'UTC',
       satName: '',
     };
 
+    this._dtfCache = new Map();
     this.hoveredPoint = null;
     this.arcScreenPoints = []; // [{ x, y, pt }]
 
@@ -123,20 +125,45 @@ export class PolarSkyRenderer {
     };
   }
 
-  _formatTime(ms) {
-    const d = new Date(ms);
-    if (this.state.useUtc) {
-      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  _getTimeParts(ms) {
+    const tz = this.state.timeZone || 'UTC';
+    let fmt = this._dtfCache.get(tz);
+    if (!fmt) {
+      try {
+        fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hourCycle: 'h23',
+        });
+      } catch {
+        fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'UTC',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hourCycle: 'h23',
+        });
+      }
+      this._dtfCache.set(tz, fmt);
     }
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    const map = {};
+    for (const p of fmt.formatToParts(new Date(ms))) {
+      if (p.type !== 'literal') map[p.type] = p.value;
+    }
+    return map;
+  }
+
+  _formatTime(ms) {
+    const map = this._getTimeParts(ms);
+    return `${map.hour}:${map.minute}`;
   }
 
   _formatTimeSec(ms) {
-    const d = new Date(ms);
-    if (this.state.useUtc) {
-      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')} UTC`;
-    }
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    const map = this._getTimeParts(ms);
+    const abbr = this.state.tzAbbr ? ` ${this.state.tzAbbr}` : '';
+    return `${map.hour}:${map.minute}:${map.second}${abbr}`;
   }
 
   render() {

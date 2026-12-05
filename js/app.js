@@ -23,11 +23,17 @@ import { PolarSkyRenderer } from './sky.js';
 import { GROUP_INFO, describeSatellite, getStandardMagnitude } from './metadata.js';
 import {
   computeMedianEpochStats,
+  estimateTimeZoneFromLon,
   fetchGroupData,
+  formatTimeInZone,
+  getDeviceTimeZone,
+  getTimeZoneAbbr,
+  isValidTimeZone,
   loadCustomRawPayloads,
   loadObserverLocation,
   loadPrefs,
   PRESET_CITIES,
+  resolveTimeZoneForCoords,
   saveCustomRawPayloads,
   saveObserverLocation,
   savePrefs,
@@ -87,31 +93,63 @@ function formatLatLon(lat, lon) {
   return `${Math.abs(lat).toFixed(2)}°${ns} ${Math.abs(lon).toFixed(2)}°${ew}`;
 }
 
-function formatDateTime(ms, useUtc = state.prefs.useUtc, withDate = false) {
-  const d = new Date(ms);
-  if (useUtc) {
-    const hh = String(d.getUTCHours()).padStart(2, '0');
-    const mm = String(d.getUTCMinutes()).padStart(2, '0');
-    const ss = String(d.getUTCSeconds()).padStart(2, '0');
-    if (!withDate) return `${hh}:${mm}:${ss} UTC`;
-    const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
-    const da = String(d.getUTCDate()).padStart(2, '0');
-    return `${mo}-${da} ${hh}:${mm} UTC`;
+function getActiveTimeZoneContext(refMs = state.simMs) {
+  const mode = state.prefs.timeZoneMode || 'site';
+  if (mode === 'utc') {
+    return {
+      mode: 'utc',
+      timeZone: 'UTC',
+      abbr: 'UTC',
+      isApprox: false,
+      buttonLabel: 'UTC',
+      title: 'Showing UTC time. Click to switch to observer location time.',
+    };
   }
-  if (!withDate) {
-    return d.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
+  if (mode === 'device') {
+    const timeZone = getDeviceTimeZone();
+    const abbr = getTimeZoneAbbr(timeZone, refMs);
+    return {
+      mode: 'device',
+      timeZone,
+      abbr,
+      isApprox: false,
+      buttonLabel: `Device · ${abbr}`,
+      title: `Showing your device timezone (${timeZone}). Click to switch to UTC.`,
+    };
   }
-  return d.toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
+  const hasExact = isValidTimeZone(state.observer?.timezone);
+  const timeZone = hasExact
+    ? state.observer.timezone
+    : estimateTimeZoneFromLon(state.observer?.lon);
+  const rawAbbr = getTimeZoneAbbr(timeZone, refMs);
+  const abbr = hasExact ? rawAbbr : `~${rawAbbr}`;
+  return {
+    mode: 'site',
+    timeZone,
+    abbr,
+    isApprox: !hasExact,
+    buttonLabel: `Site · ${abbr}`,
+    title: `Showing local time for ${state.observer?.name || 'observer'} (${timeZone}${hasExact ? '' : ', longitude estimate'}). Click to switch to your device timezone.`,
+  };
+}
+
+function syncTimeZoneToggle() {
+  const btn = el('tz-toggle');
+  if (!btn) return;
+  const ctx = getActiveTimeZoneContext(state.simMs);
+  btn.textContent = ctx.buttonLabel;
+  btn.title = ctx.title;
+  btn.setAttribute('aria-label', ctx.title);
+}
+
+function formatDateTime(ms, opts = {}) {
+  const { withDate = false, withSeconds = false, withTz = false } = opts;
+  const ctx = getActiveTimeZoneContext(ms);
+  return formatTimeInZone(ms, ctx.timeZone, {
+    withDate,
+    withSeconds,
+    withTz,
+    tzLabel: ctx.abbr,
   });
 }
 
@@ -539,7 +577,7 @@ function renderPassList() {
 
     const timeMain = document.createElement('span');
     timeMain.className = 'pass-time-main mono';
-    timeMain.textContent = formatDateTime(pass.aosMs, state.prefs.useUtc, true);
+    timeMain.textContent = formatDateTime(pass.aosMs, { withDate: true, withTz: true });
 
     const badges = document.createElement('div');
     badges.className = 'pass-badges';
@@ -573,7 +611,7 @@ function renderPassList() {
     const magPart = Number.isFinite(pass.bestMag)
       ? ` · Mag ${formatMagnitude(pass.bestMag, pass.isEstimatedMag)}`
       : '';
-    peakEl.textContent = `Max ${pass.maxElDeg.toFixed(0)}° @ ${formatDateTime(pass.tcaMs, state.prefs.useUtc, false).slice(0, 5)}${magPart}`;
+    peakEl.textContent = `Max ${pass.maxElDeg.toFixed(0)}° @ ${formatDateTime(pass.tcaMs)}${magPart}`;
 
     const dirEl = document.createElement('span');
     dirEl.textContent = `${pass.compassSummary} · ${formatDuration(pass.durationSec)}`;
@@ -584,7 +622,7 @@ function renderPassList() {
     const jumpRow = document.createElement('div');
     jumpRow.className = 'pass-jump-row mono';
     const losSpan = document.createElement('span');
-    losSpan.textContent = `LOS ${formatDateTime(pass.losMs, state.prefs.useUtc, false).slice(0, 5)}`;
+    losSpan.textContent = `LOS ${formatDateTime(pass.losMs)}`;
     const hintSpan = document.createElement('span');
     hintSpan.textContent = `Click to preview (${state.jumpMode.toUpperCase()})`;
     jumpRow.appendChild(losSpan);
@@ -637,7 +675,7 @@ function updateCountdownBanner() {
   );
   if (nextVis) {
     labelEl.textContent = `Next Visible (${nextVis.maxElDeg.toFixed(0)}°)`;
-    valEl.textContent = `${formatCountdown(nextVis.aosMs, now)} · ${formatDateTime(nextVis.aosMs, state.prefs.useUtc, true)}`;
+    valEl.textContent = `${formatCountdown(nextVis.aosMs, now)} · ${formatDateTime(nextVis.aosMs, { withDate: true, withTz: true })}`;
     valEl.style.color = 'var(--amber)';
     return;
   }
@@ -731,7 +769,12 @@ function refreshAllViews(forceGeometry = false) {
 
   // Update telemetry HUD & mobile bar
   updateTelemetryHud(selectedSat, selectedState);
-  el('sim-clock').textContent = formatDateTime(state.simMs, state.prefs.useUtc, true);
+  const tzCtx = getActiveTimeZoneContext(state.simMs);
+  el('sim-clock').textContent = formatTimeInZone(state.simMs, tzCtx.timeZone, {
+    withDate: true,
+    withTz: false,
+  });
+  syncTimeZoneToggle();
 
   if (mapRenderer) {
     mapRenderer.update({
@@ -754,7 +797,8 @@ function refreshAllViews(forceGeometry = false) {
             rangeKm: selectedState.rangeKm,
           }
         : null,
-      useUtc: state.prefs.useUtc,
+      timeZone: tzCtx.timeZone,
+      tzAbbr: tzCtx.abbr,
       satName: selectedSat?.name || '',
     });
   }
@@ -999,6 +1043,8 @@ function renderSearchDropdown(query, { showAllActive = false } = {}) {
   dd.hidden = false;
 }
 
+let pendingModalPlace = null;
+
 function openModal(id) {
   if (id === 'location-modal') {
     el('loc-lat').value = state.observer.lat.toFixed(4);
@@ -1006,6 +1052,11 @@ function openModal(id) {
     el('loc-alt').value = Math.round(state.observer.alt || 0);
     el('loc-name').value = state.observer.name || '';
     el('loc-error').hidden = true;
+    pendingModalPlace = {
+      lat: state.observer.lat,
+      lon: state.observer.lon,
+      timezone: state.observer.timezone || null,
+    };
     const searchInput = el('loc-search-input');
     if (searchInput) searchInput.value = '';
     const searchStatus = el('loc-search-status');
@@ -1058,16 +1109,17 @@ async function runVisibleTonightScan() {
     nakedEyeOnly,
   });
 
+  const tzCtx = getActiveTimeZoneContext(Date.now());
   if (darkWindows.length === 0) {
     infoEl.textContent = 'No astronomical/civil twilight darkness (solar elevation < -6°) in the next 24 hours.';
   } else {
     const winText = darkWindows
       .map(
         (w) =>
-          `${formatDateTime(w.startMs, state.prefs.useUtc, true)} → ${formatDateTime(w.endMs, state.prefs.useUtc, false).slice(0, 5)}`
+          `${formatTimeInZone(w.startMs, tzCtx.timeZone, { withDate: true })} → ${formatTimeInZone(w.endMs, tzCtx.timeZone)}`
       )
       .join(' | ');
-    infoEl.textContent = `Dark sky window(s): ${winText}`;
+    infoEl.textContent = `Dark sky window(s) (${tzCtx.abbr}): ${winText}`;
   }
 
   if (sightings.length === 0) {
@@ -1101,7 +1153,7 @@ async function runVisibleTonightScan() {
     const magText = Number.isFinite(pass.bestMag)
       ? ` · Mag ${formatMagnitude(pass.bestMag, pass.isEstimatedMag)}`
       : '';
-    sub.textContent = `${formatDateTime(pass.aosMs, state.prefs.useUtc, true)} · ${pass.compassSummary} · ${formatDuration(pass.durationSec)}${magText}`;
+    sub.textContent = `${formatDateTime(pass.aosMs, { withDate: true, withTz: true })} · ${pass.compassSummary} · ${formatDuration(pass.durationSec)}${magText}`;
 
     left.appendChild(title);
     left.appendChild(sub);
@@ -1194,6 +1246,11 @@ function populatePresetCities() {
       el('loc-lon').value = city.lon.toFixed(4);
       el('loc-alt').value = String(city.alt);
       el('loc-name').value = city.name;
+      pendingModalPlace = {
+        lat: city.lat,
+        lon: city.lon,
+        timezone: city.timezone || null,
+      };
     });
     container.appendChild(btn);
   }
@@ -1275,6 +1332,11 @@ async function performLocationSearch(rawQuery, { immediate = false } = {}) {
       el('loc-lon').value = place.lon.toFixed(4);
       el('loc-alt').value = String(Math.round(place.alt || 0));
       el('loc-name').value = place.displayName || place.name;
+      pendingModalPlace = {
+        lat: place.lat,
+        lon: place.lon,
+        timezone: place.timezone || null,
+      };
       errEl.hidden = true;
       resultsEl.textContent = '';
       resultsEl.hidden = true;
@@ -1287,12 +1349,38 @@ async function performLocationSearch(rawQuery, { immediate = false } = {}) {
   resultsEl.hidden = false;
 }
 
+let tzLookupSeq = 0;
+
+async function ensureObserverTimeZone() {
+  if (isValidTimeZone(state.observer?.timezone)) return;
+  const seq = ++tzLookupSeq;
+  const targetLat = state.observer.lat;
+  const targetLon = state.observer.lon;
+  const { timezone } = await resolveTimeZoneForCoords(targetLat, targetLon);
+  if (
+    seq !== tzLookupSeq ||
+    !timezone ||
+    Math.abs(state.observer.lat - targetLat) > 1e-4 ||
+    Math.abs(state.observer.lon - targetLon) > 1e-4
+  ) {
+    return;
+  }
+  state.observer = saveObserverLocation({ ...state.observer, timezone });
+  syncTimeZoneToggle();
+  renderPassList();
+  updateCountdownBanner();
+  refreshAllViews(false);
+}
+
 function applyObserverLocation(loc) {
+  tzLookupSeq += 1;
   state.observer = saveObserverLocation(loc);
   el('location-label').textContent = state.observer.name;
+  syncTimeZoneToggle();
   updateWarningBanner();
   recomputePasses();
   refreshAllViews(true);
+  ensureObserverTimeZone();
 }
 
 function wireEvents() {
@@ -1447,9 +1535,12 @@ function wireEvents() {
   });
 
   el('tz-toggle').addEventListener('click', () => {
-    state.prefs.useUtc = !state.prefs.useUtc;
+    const order = ['site', 'device', 'utc'];
+    const current = state.prefs.timeZoneMode || 'site';
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    state.prefs.timeZoneMode = next;
     savePrefs(state.prefs);
-    el('tz-toggle').textContent = state.prefs.useUtc ? 'UTC' : 'Local';
+    syncTimeZoneToggle();
     renderPassList();
     updateCountdownBanner();
     refreshAllViews(false);
@@ -1544,7 +1635,19 @@ function wireEvents() {
       return;
     }
     errEl.hidden = true;
-    applyObserverLocation({ name, lat, lon, alt, source: 'manual', isDefault: false });
+    const matchesPending =
+      pendingModalPlace &&
+      Math.abs(pendingModalPlace.lat - lat) <= 0.001 &&
+      Math.abs(pendingModalPlace.lon - lon) <= 0.001;
+    applyObserverLocation({
+      name,
+      lat,
+      lon,
+      alt,
+      timezone: matchesPending ? pendingModalPlace.timezone : null,
+      source: 'manual',
+      isDefault: false,
+    });
     closeModal('location-modal');
   });
 
@@ -1564,6 +1667,7 @@ function wireEvents() {
           lat: latitude,
           lon: longitude,
           alt: Number.isFinite(altitude) ? altitude : 0,
+          timezone: getDeviceTimeZone(),
           source: 'gps',
           isDefault: false,
         });
@@ -1642,7 +1746,7 @@ async function init() {
   el('location-label').textContent = state.observer.name;
   el('filter-visibility').value = state.prefs.visibilityFilter || 'all';
   el('filter-min-el').value = String(state.prefs.minElevationDeg);
-  el('tz-toggle').textContent = state.prefs.useUtc ? 'UTC' : 'Local';
+  syncTimeZoneToggle();
   const tonightToggle = el('tonight-naked-eye');
   if (tonightToggle) {
     tonightToggle.checked = Boolean(state.prefs.tonightNakedEyeOnly);
@@ -1701,6 +1805,7 @@ async function init() {
   recomputePasses();
   refreshAllViews(true);
   startLoops();
+  ensureObserverTimeZone();
 
   // If browser geolocation permission was already granted, silently refine observer coordinates
   if (state.observer.isDefault && navigator.permissions?.query) {
@@ -1714,6 +1819,7 @@ async function init() {
               lat: pos.coords.latitude,
               lon: pos.coords.longitude,
               alt: Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : 0,
+              timezone: getDeviceTimeZone(),
               source: 'gps',
               isDefault: false,
             });
