@@ -772,6 +772,7 @@ function refreshAllViews(forceGeometry = false) {
   const tzCtx = getActiveTimeZoneContext(state.simMs);
   el('sim-clock').textContent = formatTimeInZone(state.simMs, tzCtx.timeZone, {
     withDate: true,
+    withSeconds: true,
     withTz: false,
   });
   syncTimeZoneToggle();
@@ -897,6 +898,8 @@ function updateTelemetryHud(sat, st) {
 }
 
 function startLoops() {
+  const MAX_FRAME_DT_MS = 100;
+
   if (slowIntervalId) clearInterval(slowIntervalId);
   slowIntervalId = setInterval(() => {
     if (state.isPlaying && state.speed === 1) {
@@ -907,15 +910,18 @@ function startLoops() {
   }, 500);
 
   const stepFrame = (now) => {
-    const dt = now - state.lastFrameMs;
+    const rawDt = now - state.lastFrameMs;
     state.lastFrameMs = now;
     if (state.isPlaying && state.speed > 1) {
-      state.simMs += dt * state.speed;
-      const offsetMin = Math.round((state.simMs - Date.now()) / 60_000);
-      if (offsetMin >= -1440 && offsetMin <= 1440) {
-        el('time-scrubber').value = String(offsetMin);
+      const dt = Math.max(0, Math.min(rawDt, MAX_FRAME_DT_MS));
+      if (dt > 0) {
+        state.simMs += dt * state.speed;
+        const offsetMin = Math.round((state.simMs - Date.now()) / 60_000);
+        if (offsetMin >= -1440 && offsetMin <= 1440) {
+          el('time-scrubber').value = String(offsetMin);
+        }
+        refreshAllViews(false);
       }
-      refreshAllViews(false);
     }
     rafId = requestAnimationFrame(stepFrame);
   };
@@ -1502,6 +1508,7 @@ function wireEvents() {
   // Time controls
   el('time-play').addEventListener('click', () => {
     state.isPlaying = !state.isPlaying;
+    if (state.isPlaying) state.lastFrameMs = performance.now();
     el('time-play').textContent = state.isPlaying ? 'Pause' : 'Play';
   });
 
@@ -1521,11 +1528,18 @@ function wireEvents() {
     btn.addEventListener('click', () => {
       state.speed = Number(btn.dataset.speed);
       state.isPlaying = true;
+      state.lastFrameMs = performance.now();
       el('time-play').textContent = 'Pause';
       document.querySelectorAll('[data-speed]').forEach((b) =>
         b.classList.toggle('is-active', Number(b.dataset.speed) === state.speed)
       );
     });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      state.lastFrameMs = performance.now();
+    }
   });
 
   el('time-scrubber').addEventListener('input', (e) => {

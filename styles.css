@@ -826,12 +826,14 @@ button {
 
 .time-slider {
   flex: 1 1 auto;
+  min-width: 60px;
   accent-color: var(--cyan);
   cursor: pointer;
 }
 
 .sim-clock {
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   white-space: nowrap;
 }

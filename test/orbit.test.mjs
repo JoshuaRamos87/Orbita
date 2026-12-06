@@ -552,6 +552,10 @@ test('validates preset/offline city timezones, longitude estimation, h23 formatt
     formatTimeInZone(midnightUtcMs, 'America/New_York', { withDate: true, withTz: true }),
     'Dec 5, 19:05 EST'
   );
+  assert.equal(
+    formatTimeInZone(midnightUtcMs, 'America/New_York', { withDate: true, withSeconds: true, withTz: false }),
+    'Dec 5, 19:05:30'
+  );
   assert.equal(getTimeZoneAbbr('America/Argentina/Cordoba', midnightUtcMs), 'GMT-3');
 
   // resolveTimeZoneForCoords online mock + offline fallback
